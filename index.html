@@ -1,370 +1,143 @@
-<!DOCTYPE html>
-<html lang="ko">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<meta name="theme-color" content="#0f172a" />
-<title>특가픽 — 쇼핑몰별 특가만 검색</title>
-<link rel="canonical" href="https://vusana-ai.github.io/shop/" />
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
-<style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { font-family: 'Noto Sans KR', sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; }
-</style>
-</head>
-<body class="min-h-screen flex flex-col">
+package vusana.shop.pick
 
-  <!-- 상단 네비게이션 바 -->
-  <header class="sticky top-0 z-30 bg-slate-950 text-white shadow-md">
-    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2">
-        <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center text-white font-black text-base shadow">🔥</span>
-        <div>
-          <h1 class="text-base sm:text-lg font-black tracking-tight leading-none">특가픽</h1>
-          <p class="text-[10px] text-amber-300 font-bold mt-0.5">쇼핑몰별 특가만 검색</p>
-        </div>
-      </div>
-      <span id="activeMallHeaderBadge" class="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-[11px] font-black text-rose-200">
-        쿠팡 실시간 연동
-      </span>
-    </div>
-  </header>
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.google.firebase.messaging.FirebaseMessaging
 
-  <main class="flex-1 w-full max-w-2xl mx-auto px-3.5 py-4 flex flex-col gap-3.5">
+class MainActivity : AppCompatActivity() {
 
-    <!-- 1. 8대 쇼핑몰 선택 (검색란 위 배치 / 기본: 쿠팡, 나머지: 준비중) -->
-    <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
-      <div class="flex items-center justify-between mb-2">
-        <span class="text-xs font-black text-slate-700">🛒 쇼핑몰 선택</span>
-        <span class="text-[11px] font-bold text-slate-400">선택한 쇼핑몰의 특가만 조회</span>
-      </div>
-      <div id="mallGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
-    </section>
+    private lateinit var webView: WebView
+    private val homeUrl = "https://vusana-ai.github.io/shop/"
+    private var lastBackPressedTime = 0L
 
-    <!-- 2. 검색창 (안내 문구 없음 / 우측 버튼 '상품검색') -->
-    <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
-      <form id="searchForm" class="flex items-center gap-2">
-        <div class="flex-1 flex items-center bg-slate-100 rounded-xl px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-slate-900 focus-within:bg-white transition">
-          <span class="text-slate-400 mr-2">🔍</span>
-          <input id="searchInput" type="search" placeholder="" aria-label="상품검색"
-            class="w-full bg-transparent text-sm font-bold text-slate-900 focus:outline-none" />
-        </div>
-        <button type="submit" id="searchBtn"
-          class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-sm font-black shadow transition cursor-pointer shrink-0">
-          상품검색
-        </button>
-      </form>
-    </section>
-
-    <div id="parsedBanner" class="hidden bg-blue-50 border border-blue-200 rounded-xl px-3.5 py-2.5 text-xs text-blue-900 font-bold"></div>
-
-    <div id="loadingBox" class="hidden bg-white rounded-2xl p-8 text-center shadow-sm border border-slate-200">
-      <div class="text-2xl mb-2 animate-bounce">⚡</div>
-      <div id="loadingText" class="text-sm font-black text-slate-800">실시간 특가 상품 정보를 불러오는 중입니다…</div>
-    </div>
-
-    <!-- 1위 하이라이트 카드 -->
-    <section id="bestDealSection" class="hidden"></section>
-
-    <!-- 리스트 헤더 + 정렬 컨트롤 (추천·인기순 / 가격 낮은순) -->
-    <section class="flex flex-col gap-2">
-      <div class="flex items-center justify-between gap-2 px-1 flex-wrap">
-        <div>
-          <h2 id="listTitle" class="text-sm font-black text-slate-800">⚡ 쿠팡 오늘의 특가</h2>
-          <span id="listCount" class="text-[11px] font-bold text-slate-500"></span>
-        </div>
-
-        <div class="flex items-center bg-slate-200/80 p-0.5 rounded-xl text-[11px] font-extrabold">
-          <button type="button" id="sortRecommendBtn"
-            class="px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow-sm transition cursor-pointer">
-            추천·인기순
-          </button>
-          <button type="button" id="sortPriceBtn"
-            class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
-            가격 낮은순
-          </button>
-        </div>
-      </div>
-
-      <div id="resultList" class="flex flex-col gap-2.5"></div>
-    </section>
-
-    <footer id="affiliateFooter" class="text-center text-[11px] text-slate-400 py-3">
-      이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
-    </footer>
-  </main>
-
-  <!-- 안내 토스트 -->
-  <div id="toastBox" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-200 translate-y-2">
-    <div id="toastMsg" class="px-4 py-2.5 rounded-xl bg-slate-900/95 text-white text-xs font-bold shadow-xl whitespace-nowrap"></div>
-  </div>
-
-<script>
-(() => {
-  const API_BASE_URL = 'https://engkor.duckdns.org';
-  const $ = id => document.getElementById(id);
-
-  // ==========================================================================
-  // 🛒 8대 쇼핑몰 설정 (추후 API 확보 시 ready: true 로 바꾸고 엔드포인트만 연결)
-  // ==========================================================================
-  const MALLS = [
-    {
-      id: 'coupang',
-      name: '쿠팡',
-      ready: true,
-      dealsUrl: `${API_BASE_URL}/api/shop/goldbox`,
-      searchUrl: (q) => `${API_BASE_URL}/api/shop/search?q=${encodeURIComponent(q)}`,
-      analyzeUrl: `${API_BASE_URL}/api/shop/analyze-url`,
-      footer: '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
-    },
-    { id: 'naver',   name: '네이버',     ready: false },
-    { id: 'gmarket', name: 'G마켓',      ready: false },
-    { id: 'auction', name: '옥션',       ready: false },
-    { id: '11st',    name: '11번가',     ready: false },
-    { id: 'ssg',     name: 'SSG닷컴',    ready: false },
-    { id: 'lotteon', name: '롯데온',     ready: false },
-    { id: 'ali',     name: '알리익스프레스', ready: false }
-  ];
-
-  let selectedMallId = 'coupang';
-  let rawItems = [];
-  let sortMode = 'recommend'; // 'recommend' (추천·인기순) | 'price' (가격 낮은순)
-  let toastTimer = null;
-
-  function showToast(msg) {
-    const box = $('toastBox');
-    $('toastMsg').textContent = msg;
-    box.classList.remove('opacity-0', 'translate-y-2');
-    box.classList.add('opacity-100', 'translate-y-0');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      box.classList.remove('opacity-100', 'translate-y-0');
-      box.classList.add('opacity-0', 'translate-y-2');
-    }, 2400);
-  }
-
-  function getActiveMall() {
-    return MALLS.find(m => m.id === selectedMallId) || MALLS[0];
-  }
-
-  function renderMallButtons() {
-    const grid = $('mallGrid');
-    grid.innerHTML = MALLS.map(mall => {
-      const isSelected = mall.id === selectedMallId;
-      if (mall.ready) {
-        return `
-          <button type="button" data-mall="${mall.id}"
-            class="mall-btn flex items-center justify-between px-3 py-2.5 rounded-xl ${
-              isSelected
-                ? 'bg-slate-900 text-white border-2 border-rose-500 shadow-sm'
-                : 'bg-white text-slate-800 border border-slate-200 hover:border-slate-400'
-            } transition cursor-pointer">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="w-4 h-4 rounded ${isSelected ? 'bg-rose-500 text-white' : 'bg-slate-200 text-slate-600'} text-[10px] font-black flex items-center justify-center shrink-0">✓</span>
-              <span class="text-xs sm:text-sm font-black truncate">${mall.name}</span>
-            </div>
-            <span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-extrabold shrink-0">실시간</span>
-          </button>
-        `;
-      }
-      return `
-        <button type="button" data-mall="${mall.id}"
-          class="mall-btn flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-100 text-slate-400 border border-slate-200/80 hover:bg-slate-200/60 transition cursor-pointer">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="w-3.5 h-3.5 rounded bg-slate-200 border border-slate-300 shrink-0"></span>
-            <span class="text-xs sm:text-sm font-extrabold truncate">${mall.name}</span>
-          </div>
-          <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black shrink-0">준비중</span>
-        </button>
-      `;
-    }).join('');
-
-    document.querySelectorAll('.mall-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const target = MALLS.find(m => m.id === btn.dataset.mall);
-        if (!target) return;
-        if (!target.ready) {
-          showToast(`⏳ ${target.name} 특가 API 연동은 현재 준비중입니다.`);
-          return;
+    private val requestNotificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
+            if (isGranted) {
+                subscribeGoldboxTopic()
+            }
         }
-        selectedMallId = target.id;
-        $('activeMallHeaderBadge').textContent = `${target.name} 실시간 연동`;
-        $('affiliateFooter').textContent = target.footer || '';
-        $('searchInput').value = '';
-        renderMallButtons();
-        loadDeals(target.dealsUrl, `⚡ ${target.name} 오늘의 특가`);
-      });
-    });
-  }
 
-  function getProcessedItems() {
-    const list = [...rawItems];
-    if (sortMode === 'price') {
-      return list.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
-    }
-    return list;
-  }
+    @SuppressLint("SetJavaScriptEnabled", "SourceLockedOrientationActivity")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        setContentView(R.layout.activity_main)
 
-  function updateControlUI() {
-    const activeCls = 'px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow-sm transition cursor-pointer';
-    const inactiveCls = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
-    $('sortRecommendBtn').className = sortMode === 'recommend' ? activeCls : inactiveCls;
-    $('sortPriceBtn').className = sortMode === 'price' ? activeCls : inactiveCls;
-  }
+        val mainView = findViewById<View>(R.id.main)
+        ViewCompat.setOnApplyWindowInsetsListener(mainView) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
 
-  $('sortRecommendBtn').addEventListener('click', () => {
-    sortMode = 'recommend';
-    updateControlUI();
-    renderResults();
-  });
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+        }
 
-  $('sortPriceBtn').addEventListener('click', () => {
-    sortMode = 'price';
-    updateControlUI();
-    renderResults();
-  });
+        // 알림 채널 생성 및 매일 오전 7시 골드박스 알림 구독
+        createNotificationChannel()
+        setupPushNotification()
 
-  async function loadDeals(url, titleText, fetchOptions = {}) {
-    const mall = getActiveMall();
-    $('loadingText').textContent = `${mall.name} 실시간 특가 정보를 불러오는 중입니다…`;
-    $('loadingBox').classList.remove('hidden');
-    $('bestDealSection').classList.add('hidden');
-    $('resultList').innerHTML = '';
-    $('parsedBanner').classList.add('hidden');
+        webView = findViewById(R.id.webView)
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            cacheMode = WebSettings.LOAD_DEFAULT
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        }
 
-    try {
-      const res = await fetch(url, fetchOptions);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || '데이터 조회 실패');
+        webView.webChromeClient = WebChromeClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): Boolean {
+                val url = request?.url?.toString() ?: return false
+                if (url.startsWith("https://vusana-ai.github.io/shop")) {
+                    return false
+                }
+                return try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    true
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "외부 앱을 열 수 없습니다.", Toast.LENGTH_SHORT).show()
+                    true
+                }
+            }
+        }
 
-      if (data.extractedTitle) {
-        $('parsedBanner').classList.remove('hidden');
-        $('parsedBanner').innerHTML = `🔗 링크에서 추출된 동일 상품: <span class="underline">${data.extractedTitle}</span>`;
-        $('listTitle').textContent = `'${data.extractedTitle}' ${mall.name} 검색 결과`;
-      } else {
-        $('listTitle').textContent = titleText;
-      }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    val now = System.currentTimeMillis()
+                    if (now - lastBackPressedTime < 2000) {
+                        finish()
+                    } else {
+                        lastBackPressedTime = now
+                        Toast.makeText(this@MainActivity, "뒤로 버튼을 한 번 더 누르면 종료됩니다.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        })
 
-      rawItems = data.items || [];
-      renderResults();
-    } catch (err) {
-      rawItems = [];
-      $('listCount').textContent = '';
-      $('resultList').innerHTML = `
-        <div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center">
-          <div class="text-sm font-black text-rose-700 mb-1">상품 조회 실패</div>
-          <div class="text-xs text-rose-600">${err.message}</div>
-        </div>`;
-    } finally {
-      $('loadingBox').classList.add('hidden');
-    }
-  }
-
-  function renderResults() {
-    const mall = getActiveMall();
-    const items = getProcessedItems();
-    const sortLabel = sortMode === 'recommend' ? '추천·인기순' : '가격 낮은순';
-    $('listCount').textContent = `${mall.name} 실시간 ${items.length}건 · ${sortLabel}`;
-
-    const bestSec = $('bestDealSection');
-    const listEl = $('resultList');
-
-    if (items.length === 0) {
-      bestSec.classList.add('hidden');
-      listEl.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-sm font-bold text-slate-500 border border-slate-200">검색된 상품이 없습니다. 다른 검색어로 시도해 보세요.</div>`;
-      return;
+        webView.loadUrl(homeUrl)
     }
 
-    const best = items[0];
-    const topLabel = sortMode === 'recommend' ? '🔥 추천·인기 1위' : '🏆 최저가 1위';
-
-    bestSec.classList.remove('hidden');
-    bestSec.innerHTML = `
-      <a href="${best.url}" target="_blank" rel="noopener noreferrer"
-        class="block bg-gradient-to-r from-slate-950 via-rose-950 to-slate-950 text-white rounded-2xl p-4 shadow-lg border-2 border-amber-400 active:scale-[0.99] transition">
-        <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
-          <div class="flex items-center gap-1.5">
-            <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-black">${topLabel}</span>
-            ${best.isGoldbox ? '<span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[11px] font-black">⚡ 골드박스</span>' : ''}
-            <span class="px-2 py-0.5 rounded-md bg-white/15 text-white text-[11px] font-bold">${best.badge}</span>
-          </div>
-          ${best.discountRate > 0 ? `<span class="px-2 py-0.5 rounded-md bg-rose-500 text-white text-xs font-black">${best.discountRate}% OFF</span>` : ''}
-        </div>
-        <div class="flex items-center gap-3">
-          <img src="${best.image}" alt="" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover bg-white shrink-0" />
-          <div class="min-w-0 flex-1">
-            <div class="text-sm font-bold text-slate-100 line-clamp-2 leading-snug">${best.title}</div>
-            <div class="mt-1.5 flex items-end justify-between gap-2">
-              <div>
-                ${best.originalPrice > 0 ? `<div class="text-xs text-slate-400 line-through">${best.originalPrice.toLocaleString()}원</div>` : ''}
-                <div class="flex items-baseline gap-1.5">
-                  ${best.discountRate > 0 ? `<span class="text-lg font-black text-rose-400">${best.discountRate}%</span>` : ''}
-                  <span class="text-xl sm:text-2xl font-black text-amber-300">${best.price.toLocaleString()}원</span>
-                </div>
-              </div>
-              <span class="px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shrink-0">특가 구매 →</span>
-            </div>
-          </div>
-        </div>
-      </a>
-    `;
-
-    listEl.innerHTML = items.map((item, idx) => {
-      const isBest = idx === 0;
-      return `
-        <a href="${item.url}" target="_blank" rel="noopener noreferrer"
-          class="bg-white rounded-2xl p-3 shadow-sm border ${isBest ? 'border-amber-400 ring-1 ring-amber-300' : 'border-slate-200/80'} hover:border-slate-400 transition flex items-center gap-3">
-          <img src="${item.image}" alt="" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover bg-slate-100 shrink-0 border border-slate-100" />
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5 mb-1 flex-wrap">
-              <span class="w-5 h-5 rounded-md ${isBest ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'} text-[11px] font-black flex items-center justify-center shrink-0">
-                ${idx + 1}
-              </span>
-              ${item.isGoldbox ? '<span class="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-black">⚡ 골드박스</span>' : ''}
-              <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-extrabold">${item.badge}</span>
-            </div>
-            <div class="text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug">${item.title}</div>
-            <div class="mt-1.5 flex items-center justify-between gap-2">
-              <div>
-                ${item.originalPrice > 0 ? `<span class="text-[11px] text-slate-400 line-through mr-1">${item.originalPrice.toLocaleString()}원</span>` : ''}
-                <div class="inline-flex items-baseline gap-1">
-                  ${item.discountRate > 0 ? `<span class="text-sm sm:text-base font-black text-rose-600">${item.discountRate}%</span>` : ''}
-                  <span class="text-base sm:text-lg font-black text-slate-900">${item.price.toLocaleString()}원</span>
-                </div>
-              </div>
-              <span class="px-3 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-black shrink-0">${mall.name} 특가 →</span>
-            </div>
-          </div>
-        </a>
-      `;
-    }).join('');
-  }
-
-  $('searchForm').addEventListener('submit', e => {
-    e.preventDefault();
-    const mall = getActiveMall();
-    const q = $('searchInput').value.trim();
-    if (!q) {
-      loadDeals(mall.dealsUrl, `⚡ ${mall.name} 오늘의 특가`);
-      return;
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                "goldbox_channel",
+                "오늘의 골드박스 특가 알림",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "매일 오전 7시 새로 갱신되는 쿠팡 골드박스 특가 알림"
+            }
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
+        }
     }
-    if (/^https?:\/\//i.test(q) && mall.analyzeUrl) {
-      loadDeals(mall.analyzeUrl, '', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: q })
-      });
-    } else {
-      loadDeals(mall.searchUrl(q), `'${q}' ${mall.name} 검색 결과`);
-    }
-  });
 
-  renderMallButtons();
-  updateControlUI();
-  const initMall = getActiveMall();
-  loadDeals(initMall.dealsUrl, `⚡ ${initMall.name} 오늘의 특가`);
-})();
-</script>
-</body>
-</html>
+    private fun setupPushNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED
+            ) {
+                subscribeGoldboxTopic()
+            } else {
+                requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            subscribeGoldboxTopic()
+        }
+    }
+
+    private fun subscribeGoldboxTopic() {
+        FirebaseMessaging.getInstance().subscribeToTopic("goldbox_daily")
+    }
+}
