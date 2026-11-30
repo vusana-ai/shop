@@ -4,15 +4,13 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <meta name="theme-color" content="#0f172a" />
-<title>프라이스픽 — 쿠팡 오늘의 특가 · 타임세일 레이더</title>
+<title>프라이스픽 — 쿠팡 실시간 특가 · 상품 검색</title>
 <link rel="canonical" href="https://vusana-ai.github.io/shop/" />
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { font-family: 'Noto Sans KR', sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; }
-  .no-scrollbar::-webkit-scrollbar { display: none; }
-  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -23,59 +21,29 @@
       <div class="flex items-center gap-2">
         <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center text-white font-black text-base shadow">🔥</span>
         <div>
-          <h1 class="text-base sm:text-lg font-black tracking-tight leading-none">프라이스픽 특가레이더</h1>
-          <p class="text-[10px] text-amber-300 font-bold mt-0.5">매일 오전 7시 갱신 · 쿠팡 한정 타임세일</p>
+          <h1 class="text-base sm:text-lg font-black tracking-tight leading-none">프라이스픽</h1>
+          <p class="text-[10px] text-amber-300 font-bold mt-0.5">쿠팡 실시간 특가 · 최저가 검색</p>
         </div>
       </div>
       <span class="px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-[11px] font-black text-rose-200">
-        실시간 특가만
+        실시간 연동
       </span>
     </div>
   </header>
 
   <main class="flex-1 w-full max-w-2xl mx-auto px-3.5 py-4 flex flex-col gap-3.5">
 
-    <!-- 1. 특가 이벤트 탭 (골드박스 + 주요 특가 카테고리) -->
-    <section class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80">
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="dealTabs">
-        <button type="button" data-mode="goldbox"
-          class="tab-btn px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-black shadow-sm shrink-0 cursor-pointer">
-          ⚡ 오늘의 골드박스
-        </button>
-        <button type="button" data-mode="category" data-cat="1012"
-          class="tab-btn px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold shrink-0 cursor-pointer">
-          🍜 식품 특가
-        </button>
-        <button type="button" data-mode="category" data-cat="1013"
-          class="tab-btn px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold shrink-0 cursor-pointer">
-          🧴 생활용품 특가
-        </button>
-        <button type="button" data-mode="category" data-cat="1016"
-          class="tab-btn px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold shrink-0 cursor-pointer">
-          💻 가전·디지털 특가
-        </button>
-        <button type="button" data-mode="category" data-cat="1014"
-          class="tab-btn px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold shrink-0 cursor-pointer">
-          🍳 주방용품 특가
-        </button>
-        <button type="button" data-mode="category" data-cat="1010"
-          class="tab-btn px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold shrink-0 cursor-pointer">
-          💄 뷰티 특가
-        </button>
-      </div>
-    </section>
-
-    <!-- 2. 특정 상품 특가/할인 검색창 -->
+    <!-- 검색창 (안내 문구 없음 / 우측 버튼 '상품검색') -->
     <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
       <form id="searchForm" class="flex items-center gap-2">
         <div class="flex-1 flex items-center bg-slate-100 rounded-xl px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-slate-900 focus-within:bg-white transition">
           <span class="text-slate-400 mr-2">🔍</span>
-          <input id="searchInput" type="search" placeholder="찾으시는 특가 상품명 또는 쿠팡 링크 입력"
-            class="w-full bg-transparent text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none" />
+          <input id="searchInput" type="search" placeholder="" aria-label="상품검색"
+            class="w-full bg-transparent text-sm font-bold text-slate-900 focus:outline-none" />
         </div>
         <button type="submit" id="searchBtn"
-          class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-sm font-black shadow transition cursor-pointer shrink-0">
-          특가 검색
+          class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-sm font-black shadow transition cursor-pointer shrink-0">
+          상품검색
         </button>
       </form>
     </section>
@@ -84,42 +52,29 @@
 
     <div id="loadingBox" class="hidden bg-white rounded-2xl p-8 text-center shadow-sm border border-slate-200">
       <div class="text-2xl mb-2 animate-bounce">⚡</div>
-      <div class="text-sm font-black text-slate-800">쿠팡 실시간 세일·특가 상품을 불러오는 중입니다…</div>
+      <div class="text-sm font-black text-slate-800">쿠팡 실시간 상품 정보를 불러오는 중입니다…</div>
     </div>
 
-    <!-- 오늘의 최고 할인율/특가 1위 하이라이트 카드 -->
+    <!-- 1위 하이라이트 카드 -->
     <section id="bestDealSection" class="hidden"></section>
 
-    <!-- 특가 리스트 헤더 + 필터/정렬 컨트롤 -->
+    <!-- 리스트 헤더 + 정렬 컨트롤 (쿠팡 추천·인기순 / 가격 낮은순) -->
     <section class="flex flex-col gap-2">
       <div class="flex items-center justify-between gap-2 px-1 flex-wrap">
         <div>
-          <h2 id="listTitle" class="text-sm font-black text-slate-800">⚡ 오늘의 골드박스 타임세일</h2>
+          <h2 id="listTitle" class="text-sm font-black text-slate-800">⚡ 오늘의 골드박스 특가</h2>
           <span id="listCount" class="text-[11px] font-bold text-slate-500"></span>
         </div>
 
-        <div class="flex items-center gap-1.5">
-          <!-- 할인율 표기 상품만 보기 토글 -->
-          <button type="button" id="onlyDiscountBtn"
-            class="px-2.5 py-1 rounded-xl border border-slate-300 bg-white text-slate-700 text-[11px] font-extrabold transition cursor-pointer">
-            할인표기만
+        <div class="flex items-center bg-slate-200/80 p-0.5 rounded-xl text-[11px] font-extrabold">
+          <button type="button" id="sortRecommendBtn"
+            class="px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow-sm transition cursor-pointer">
+            쿠팡 추천·인기순
           </button>
-
-          <!-- 정렬 기준 -->
-          <div class="flex items-center bg-slate-200/80 p-0.5 rounded-xl text-[11px] font-extrabold">
-            <button type="button" id="sortDiscountBtn"
-              class="px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow-sm transition cursor-pointer">
-              할인율순
-            </button>
-            <button type="button" id="sortUnitBtn"
-              class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
-              개당단가순
-            </button>
-            <button type="button" id="sortTotalBtn"
-              class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
-              총액순
-            </button>
-          </div>
+          <button type="button" id="sortPriceBtn"
+            class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
+            가격 낮은순
+          </button>
         </div>
       </div>
 
@@ -137,73 +92,34 @@
   const $ = id => document.getElementById(id);
 
   let rawItems = [];
-  let sortMode = 'discount'; // 'discount' | 'unit' | 'total'
-  let onlyDiscounted = false;
-
-  // 상품명 수량 추출 & 개당 단가 계산
-  function enrichItem(item) {
-    const title = String(item.title || '');
-    const price = Number(item.price) || 0;
-    const multiMatch = title.match(/(\d+)\s*(?:개|입|봉|병|팩|캔|매|롤|포|캡슐|정|구|장|권|세트|박스)\s*[xX×*]\s*(\d+)\s*(?:개|입|봉|병|팩|캔|매|롤|포|캡슐|정|구|장|권|세트|박스)?/);
-    let qty = 1;
-
-    if (multiMatch) {
-      const a = Number(multiMatch[1]), b = Number(multiMatch[2]);
-      if (a > 0 && b > 0 && a * b <= 5000) qty = a * b;
-    } else {
-      const unitMatches = [...title.matchAll(/(\d+)\s*(개입|개|입|봉지|봉|병|팩|캔|매|롤|포|캡슐|정|구|장|스틱)/g)];
-      if (unitMatches.length > 0) {
-        const nums = unitMatches.map(m => Number(m[1])).filter(n => n > 0 && n <= 5000);
-        if (nums.length > 0) qty = Math.max(...nums);
-      }
-    }
-
-    return {
-      ...item,
-      qty,
-      unitPrice: Math.round(price / qty)
-    };
-  }
+  let sortMode = 'recommend'; // 'recommend' (쿠팡 API 원본 추천·인기순) | 'price' (가격 낮은순)
 
   function getProcessedItems() {
-    let list = rawItems.map(enrichItem);
-    if (onlyDiscounted) {
-      list = list.filter(it => it.discountRate > 0 || it.isGoldbox);
+    const list = [...rawItems];
+    if (sortMode === 'price') {
+      return list.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
     }
-    if (sortMode === 'discount') {
-      return list.sort((a, b) => b.discountRate - a.discountRate || a.unitPrice - b.unitPrice);
-    }
-    if (sortMode === 'unit') {
-      return list.sort((a, b) => a.unitPrice - b.unitPrice || a.price - b.price);
-    }
-    return list.sort((a, b) => a.price - b.price || a.unitPrice - b.unitPrice);
+    return list;
   }
 
   function updateControlUI() {
     const activeCls = 'px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow-sm transition cursor-pointer';
     const inactiveCls = 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
-    $('sortDiscountBtn').className = sortMode === 'discount' ? activeCls : inactiveCls;
-    $('sortUnitBtn').className = sortMode === 'unit' ? activeCls : inactiveCls;
-    $('sortTotalBtn').className = sortMode === 'total' ? activeCls : inactiveCls;
-
-    $('onlyDiscountBtn').className = onlyDiscounted
-      ? 'px-2.5 py-1 rounded-xl border border-rose-600 bg-rose-600 text-white text-[11px] font-black transition cursor-pointer'
-      : 'px-2.5 py-1 rounded-xl border border-slate-300 bg-white text-slate-700 text-[11px] font-extrabold transition cursor-pointer';
+    $('sortRecommendBtn').className = sortMode === 'recommend' ? activeCls : inactiveCls;
+    $('sortPriceBtn').className = sortMode === 'price' ? activeCls : inactiveCls;
   }
 
-  $('sortDiscountBtn').addEventListener('click', () => { sortMode = 'discount'; updateControlUI(); renderResults(); });
-  $('sortUnitBtn').addEventListener('click', () => { sortMode = 'unit'; updateControlUI(); renderResults(); });
-  $('sortTotalBtn').addEventListener('click', () => { sortMode = 'total'; updateControlUI(); renderResults(); });
-  $('onlyDiscountBtn').addEventListener('click', () => { onlyDiscounted = !onlyDiscounted; updateControlUI(); renderResults(); });
+  $('sortRecommendBtn').addEventListener('click', () => {
+    sortMode = 'recommend';
+    updateControlUI();
+    renderResults();
+  });
 
-  function setActiveTab(activeBtn) {
-    document.querySelectorAll('.tab-btn').forEach(b => {
-      b.className = 'tab-btn px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold shrink-0 cursor-pointer';
-    });
-    if (activeBtn) {
-      activeBtn.className = 'tab-btn px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-black shadow-sm shrink-0 cursor-pointer';
-    }
-  }
+  $('sortPriceBtn').addEventListener('click', () => {
+    sortMode = 'price';
+    updateControlUI();
+    renderResults();
+  });
 
   async function loadDeals(url, titleText, fetchOptions = {}) {
     $('loadingBox').classList.remove('hidden');
@@ -219,7 +135,7 @@
       if (data.extractedTitle) {
         $('parsedBanner').classList.remove('hidden');
         $('parsedBanner').innerHTML = `🔗 링크에서 추출된 동일 상품: <span class="underline">${data.extractedTitle}</span>`;
-        $('listTitle').textContent = `'${data.extractedTitle}' 특가 검색 결과`;
+        $('listTitle').textContent = `'${data.extractedTitle}' 검색 결과`;
       } else {
         $('listTitle').textContent = titleText;
       }
@@ -231,7 +147,7 @@
       $('listCount').textContent = '';
       $('resultList').innerHTML = `
         <div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center">
-          <div class="text-sm font-black text-rose-700 mb-1">특가 조회 실패</div>
+          <div class="text-sm font-black text-rose-700 mb-1">상품 조회 실패</div>
           <div class="text-xs text-rose-600">${err.message}</div>
         </div>`;
     } finally {
@@ -241,24 +157,28 @@
 
   function renderResults() {
     const items = getProcessedItems();
-    $('listCount').textContent = `실시간 특가 ${items.length}건`;
+    const sortLabel = sortMode === 'recommend' ? '쿠팡 추천·인기순' : '가격 낮은순';
+    $('listCount').textContent = `실시간 ${items.length}건 · ${sortLabel}`;
+
     const bestSec = $('bestDealSection');
     const listEl = $('resultList');
 
     if (items.length === 0) {
       bestSec.classList.add('hidden');
-      listEl.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-sm font-bold text-slate-500 border border-slate-200">조건에 맞는 특가 상품이 없습니다. 필터를 해제하거나 다른 탭을 선택해 보세요.</div>`;
+      listEl.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-sm font-bold text-slate-500 border border-slate-200">검색된 상품이 없습니다. 다른 검색어로 시도해 보세요.</div>`;
       return;
     }
 
     const best = items[0];
+    const topLabel = sortMode === 'recommend' ? '🔥 쿠팡 추천·인기 1위' : '🏆 최저가 1위';
+
     bestSec.classList.remove('hidden');
     bestSec.innerHTML = `
       <a href="${best.url}" target="_blank" rel="noopener noreferrer"
         class="block bg-gradient-to-r from-slate-950 via-rose-950 to-slate-950 text-white rounded-2xl p-4 shadow-lg border-2 border-amber-400 active:scale-[0.99] transition">
         <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
           <div class="flex items-center gap-1.5">
-            <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-black">🔥 오늘의 베스트 특가</span>
+            <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-black">${topLabel}</span>
             ${best.isGoldbox ? '<span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[11px] font-black">⚡ 골드박스</span>' : ''}
             <span class="px-2 py-0.5 rounded-md bg-white/15 text-white text-[11px] font-bold">${best.badge}</span>
           </div>
@@ -275,7 +195,6 @@
                   ${best.discountRate > 0 ? `<span class="text-lg font-black text-rose-400">${best.discountRate}%</span>` : ''}
                   <span class="text-xl sm:text-2xl font-black text-amber-300">${best.price.toLocaleString()}원</span>
                 </div>
-                ${best.qty > 1 ? `<div class="text-[11px] text-emerald-300 font-bold">개당 ${best.unitPrice.toLocaleString()}원 (${best.qty}개)</div>` : ''}
               </div>
               <span class="px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shrink-0">특가 구매 →</span>
             </div>
@@ -297,7 +216,6 @@
               </span>
               ${item.isGoldbox ? '<span class="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-black">⚡ 골드박스</span>' : ''}
               <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-extrabold">${item.badge}</span>
-              ${item.qty > 1 ? `<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 text-[10px] font-black">개당 ${item.unitPrice.toLocaleString()}원 (${item.qty}개)</span>` : ''}
             </div>
             <div class="text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug">${item.title}</div>
             <div class="mt-1.5 flex items-center justify-between gap-2">
@@ -316,25 +234,13 @@
     }).join('');
   }
 
-  // 탭 클릭 이벤트
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      setActiveTab(btn);
-      $('searchInput').value = '';
-      if (btn.dataset.mode === 'goldbox') {
-        loadDeals(`${API_BASE_URL}/api/shop/goldbox`, '⚡ 오늘의 골드박스 한정 타임세일');
-      } else {
-        loadDeals(`${API_BASE_URL}/api/shop/category?id=${btn.dataset.cat}`, `${btn.textContent.trim()} 실시간 리스트`);
-      }
-    });
-  });
-
-  // 검색 폼 이벤트
   $('searchForm').addEventListener('submit', e => {
     e.preventDefault();
     const q = $('searchInput').value.trim();
-    if (!q) return;
-    setActiveTab(null);
+    if (!q) {
+      loadDeals(`${API_BASE_URL}/api/shop/goldbox`, '⚡ 오늘의 골드박스 특가');
+      return;
+    }
     if (/^https?:\/\//i.test(q)) {
       loadDeals(`${API_BASE_URL}/api/shop/analyze-url`, '', {
         method: 'POST',
@@ -342,13 +248,12 @@
         body: JSON.stringify({ url: q })
       });
     } else {
-      loadDeals(`${API_BASE_URL}/api/shop/search?q=${encodeURIComponent(q)}`, `'${q}' 실시간 특가 검색`);
+      loadDeals(`${API_BASE_URL}/api/shop/search?q=${encodeURIComponent(q)}`, `'${q}' 검색 결과`);
     }
   });
 
-  // 초기 진입 시 오늘의 골드박스 타임세일 자동 로드
   updateControlUI();
-  loadDeals(`${API_BASE_URL}/api/shop/goldbox`, '⚡ 오늘의 골드박스 한정 타임세일');
+  loadDeals(`${API_BASE_URL}/api/shop/goldbox`, '⚡ 오늘의 골드박스 특가');
 })();
 </script>
 </body>
