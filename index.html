@@ -49,12 +49,6 @@
             로그아웃
           </button>
         </div>
-
-        <!-- 서버/API 설정 버튼 -->
-        <button id="openSettingsBtn" type="button" title="서버 주소 설정"
-          class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-sm cursor-pointer">
-          ⚙️
-        </button>
       </div>
     </div>
   </header>
@@ -139,50 +133,16 @@
     </footer>
   </main>
 
-  <!-- API 서버 설정 모달 -->
-  <div id="settingsModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-    <div class="w-full max-w-sm bg-white rounded-2xl p-5 shadow-2xl border border-slate-200">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-base font-black text-slate-900">⚙️ 서버 및 소셜 키 설정</h3>
-        <button id="closeSettingsBtn" type="button" class="text-slate-400 hover:text-slate-800 font-bold px-2 py-1 cursor-pointer">✕</button>
-      </div>
-      <div class="flex flex-col gap-3 text-xs">
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">vusana-ai 백엔드 서버 주소</label>
-          <input id="cfgApiUrl" type="url" placeholder="https://도메인주소"
-            class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-slate-800 focus:outline-none focus:border-slate-900" />
-        </div>
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">카카오 JavaScript 키 (선택)</label>
-          <input id="cfgKakaoKey" type="text" placeholder="미입력 시 원클릭 체험 로그인"
-            class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-slate-800 focus:outline-none focus:border-slate-900" />
-        </div>
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">구글 OAuth 클라이언트 ID (선택)</label>
-          <input id="cfgGoogleId" type="text" placeholder="미입력 시 원클릭 체험 로그인"
-            class="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-slate-800 focus:outline-none focus:border-slate-900" />
-        </div>
-        <button id="saveSettingsBtn" type="button"
-          class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black mt-1 cursor-pointer">
-          저장 후 적용
-        </button>
-      </div>
-    </div>
-  </div>
-
   <div id="toastBox" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-200 translate-y-2">
     <div id="toastMsg" class="px-4 py-2.5 rounded-xl bg-slate-900/95 text-white text-xs font-bold shadow-xl whitespace-nowrap"></div>
   </div>
 
 <script>
 (() => {
-  const CFG_KEY = 'pricepick_vusana_cfg_v1';
-  let savedCfg = {};
-  try { savedCfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch (e) {}
-
-  let API_BASE_URL = savedCfg.apiUrl || 'https://vusana-ai.duckdns.org';
-  let KAKAO_JS_KEY = savedCfg.kakaoKey || '';
-  let GOOGLE_CLIENT_ID = savedCfg.googleId || '';
+  // 🔒 백엔드 API 서버 주소 고정 (engkor.duckdns.org)
+  const API_BASE_URL = 'https://engkor.duckdns.org';
+  const KAKAO_JS_KEY = '';
+  const GOOGLE_CLIENT_ID = '';
 
   const $ = id => document.getElementById(id);
   let toastTimer = null;
@@ -205,24 +165,6 @@
   });
   $('mallNaverBtn').addEventListener('click', () => {
     showToast('⏳ 네이버쇼핑 연동은 현재 준비중입니다.');
-  });
-
-  // ---------- 설정 모달 ----------
-  $('openSettingsBtn').addEventListener('click', () => {
-    $('cfgApiUrl').value = API_BASE_URL;
-    $('cfgKakaoKey').value = KAKAO_JS_KEY;
-    $('cfgGoogleId').value = GOOGLE_CLIENT_ID;
-    $('settingsModal').classList.remove('hidden');
-  });
-  $('closeSettingsBtn').addEventListener('click', () => $('settingsModal').classList.add('hidden'));
-  $('saveSettingsBtn').addEventListener('click', () => {
-    API_BASE_URL = $('cfgApiUrl').value.trim().replace(/\/+$/, '') || API_BASE_URL;
-    KAKAO_JS_KEY = $('cfgKakaoKey').value.trim();
-    GOOGLE_CLIENT_ID = $('cfgGoogleId').value.trim();
-    localStorage.setItem(CFG_KEY, JSON.stringify({ apiUrl: API_BASE_URL, kakaoKey: KAKAO_JS_KEY, googleId: GOOGLE_CLIENT_ID }));
-    $('settingsModal').classList.add('hidden');
-    showToast('설정이 저장되었습니다.');
-    searchRealPrice($('searchInput').value);
   });
 
   // ---------- 1. 카카오 & 구글 소셜 로그인 ----------
@@ -359,7 +301,6 @@
         <div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center">
           <div class="text-sm font-black text-rose-700 mb-1">실데이터 조회 실패</div>
           <div class="text-xs text-rose-600">${err.message}</div>
-          <div class="text-[11px] text-slate-500 mt-2">우측 상단 ⚙️ 버튼에서 서버 주소를 확인하거나 서버의 쿠팡 API 키 설정을 확인해 주세요.</div>
         </div>`;
     } finally {
       $('loadingBox').classList.add('hidden');
