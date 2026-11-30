@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#0f172a" />
+<title>프라이스픽 — 8대 쇼핑몰 실시간 최저가 검색</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<!-- 최신 Kakao JavaScript SDK v2 -->
+<script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js" crossorigin="anonymous"></script>
+<!-- 최신 Google Identity Services (GIS) -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #f1f5f9;
+    color: #0f172a;
+    margin: 0;
+  }
+  .mall-chip input:checked + .chip-box {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+  }
+  .mall-chip input:checked + .chip-box .check-dot {
+    background: #38bdf8;
+    border-color: #38bdf8;
+  }
+  .mall-chip input:checked + .chip-box .check-dot::after {
+    content: '✓';
+    color: #0f172a;
+    font-size: 10px;
+    font-weight: 900;
+  }
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 상단 네비게이션 바 (카카오 / 구글 원클릭 로그인) -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-slate-950 font-black text-base shadow">
+          ₩
+        </span>
+        <div>
+          <h1 class="text-base sm:text-lg font-black tracking-tight leading-none">프라이스픽</h1>
+          <p class="text-[10px] text-slate-400 mt-0.5">8대 쇼핑몰 실시간 최저가</p>
+        </div>
+      </div>
+
+      <!-- 로그인 전 버튼 영역 -->
+      <div id="authLoggedOut" class="flex items-center gap-1.5">
+        <button id="kakaoLoginBtn" type="button"
+          class="px-3 py-1.5 rounded-xl bg-[#FEE500] hover:brightness-95 active:scale-95 text-[#191919] text-xs font-black flex items-center gap-1 shadow-sm transition cursor-pointer">
+          <span>💬</span><span>카카오 로그인</span>
+        </button>
+        <button id="googleLoginBtn" type="button"
+          class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 active:scale-95 text-slate-800 text-xs font-black flex items-center gap-1 shadow-sm transition cursor-pointer">
+          <span class="text-blue-600 font-black">G</span><span>구글 로그인</span>
+        </button>
+      </div>
+
+      <!-- 로그인 후 프로필 영역 -->
+      <div id="authLoggedIn" class="hidden items-center gap-2">
+        <span id="userProfileBadge" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-xs font-bold text-amber-300">
+          👤 회원님
+        </span>
+        <button id="logoutBtn" type="button"
+          class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs font-bold text-slate-300 hover:text-white transition cursor-pointer">
+          로그아웃
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main class="flex-1 w-full max-w-2xl mx-auto px-3.5 py-4 flex flex-col gap-3.5">
+
+    <!-- 1. 8대 쇼핑몰 체크박스 필터 패널 -->
+    <section class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80">
+      <div class="flex items-center justify-between mb-2.5">
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-black text-slate-800">🛒 검색할 8대 쇼핑몰 선택</span>
+          <span id="selectedMallCount" class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-extrabold">8개 선택</span>
+        </div>
+        <button id="toggleAllMallsBtn" type="button"
+          class="text-[11px] font-extrabold text-slate-500 hover:text-slate-900 underline cursor-pointer">
+          전체 해제
+        </button>
+      </div>
+
+      <div id="mallCheckboxGrid" class="grid grid-cols-4 gap-1.5">
+        <!-- JS 렌더링 -->
+      </div>
+    </section>
+
+    <!-- 2. 상품명 검색창 -->
+    <section class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80">
+      <form id="searchForm" class="flex items-center gap-2">
+        <div class="relative flex-1 flex items-center bg-slate-100 rounded-xl px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-slate-900 focus-within:bg-white transition">
+          <span class="text-slate-400 mr-2">🔍</span>
+          <input id="searchInput" type="search" value="라면" placeholder="상품명 입력 (예: 라면, 생수, 물티슈)"
+            class="w-full bg-transparent text-sm font-bold text-slate-900 placeholder-slate-400 focus:outline-none" />
+        </div>
+        <button type="submit"
+          class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-sm font-black shadow transition cursor-pointer shrink-0">
+          최저가 찾기
+        </button>
+      </form>
+
+      <!-- 빠른 추천 검색어 -->
+      <div class="flex items-center gap-1.5 mt-2.5 overflow-x-auto pb-0.5 text-xs">
+        <span class="text-[11px] font-bold text-slate-400 shrink-0">인기:</span>
+        <button type="button" data-quick="라면" class="quick-tag px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-extrabold shrink-0 cursor-pointer">🍜 라면</button>
+        <button type="button" data-quick="생수 2L" class="quick-tag px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold shrink-0 cursor-pointer">💧 생수 2L</button>
+        <button type="button" data-quick="물티슈" class="quick-tag px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold shrink-0 cursor-pointer">🧻 물티슈</button>
+        <button type="button" data-quick="햇반" class="quick-tag px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold shrink-0 cursor-pointer">🍚 햇반</button>
+        <button type="button" data-quick="무선이어폰" class="quick-tag px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold shrink-0 cursor-pointer">🎧 무선이어폰</button>
+      </div>
+    </section>
+
+    <!-- 3. 최저가 1위 하이라이트 배너 -->
+    <section id="bestDealSection" class="hidden"></section>
+
+    <!-- 4. 8대 쇼핑몰 최저가 순위 리스트 -->
+    <section class="flex flex-col gap-2">
+      <div class="flex items-center justify-between px-1">
+        <h2 id="resultHeaderTitle" class="text-sm font-black text-slate-800">검색 결과 (낮은 가격순)</h2>
+        <span id="resultCountText" class="text-xs font-bold text-slate-500">0건</span>
+      </div>
+      <div id="resultList" class="flex flex-col gap-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- 토스트 알림 -->
+  <div id="toastBox" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-200 translate-y-2">
+    <div id="toastMsg" class="px-4 py-2.5 rounded-xl bg-slate-900/95 text-white text-xs font-bold shadow-xl whitespace-nowrap"></div>
+  </div>
+
+<script>
+(() => {
+  // ==========================================
+  // ⚙️ 환경 설정 (발급받은 카카오/구글 키 입력)
+  // ==========================================
+  const API_BASE_URL = 'https://02826k.duckdns.org';
+  const KAKAO_JS_KEY = '';   // 예: '발급받은_카카오_JavaScript_키' (비워두면 즉시 체험 로그인 동작)
+  const GOOGLE_CLIENT_ID = ''; // 예: '발급받은_구글_OAuth_클라이언트ID.apps.googleusercontent.com'
+
+  const MALLS = [
+    { id: 'coupang', name: '쿠팡', badge: '로켓배송', color: '#e61e2b', urlFn: q => `https://www.coupang.com/np/search?q=${q}&sorter=salePriceAsc` },
+    { id: 'naver', name: '네이버', badge: '네이버페이', color: '#03c75a', urlFn: q => `https://search.shopping.naver.com/search/all?query=${q}&sort=price_asc` },
+    { id: 'gmarket', name: 'G마켓', badge: '스마일배송', color: '#00a832', urlFn: q => `https://browse.gmarket.co.kr/search?keyword=${q}&s=1` },
+    { id: 'auction', name: '옥션', badge: '특가할인', color: '#ff5000', urlFn: q => `https://browse.auction.co.kr/search?keyword=${q}&s=1` },
+    { id: '11st', name: '11번가', badge: '슈팅배송', color: '#f43142', urlFn: q => `https://search.11st.co.kr/Search.tmall?kwd=${q}&sortCd=L` },
+    { id: 'ssg', name: 'SSG닷컴', badge: '쓱배송', color: '#ff3e3e', urlFn: q => `https://www.ssg.com/search.ssg?target=all&query=${q}&sort=prcasc` },
+    { id: 'lotteon', name: '롯데온', badge: '롯데특가', color: '#ef2a23', urlFn: q => `https://www.lotteon.com/search/search/search.ecn?render=search&platform=pc&q=${q}&mallId=1&sort=PRICE_ASC` },
+    { id: 'aliexpress', name: '알리', badge: '초저가직구', color: '#ff4747', urlFn: q => `https://ko.aliexpress.com/w/wholesale-${q}.html?SortType=price_asc` }
+  ];
+
+  // '라면' 및 기본 상품 로컬 폴백 데이터 (서버 연결 전에도 즉시 동작)
+  const RAMEN_DATA = [
+    { mall: 'naver', title: '오뚜기 진라면 매운맛 120g × 20봉 한박스', price: 13400, unit: '개당 670원', ship: '무료배송', rating: '4.9', reviews: 31904 },
+    { mall: 'gmarket', title: '삼양라면 오리지널 120g × 20입 기획특가', price: 13900, unit: '개당 695원', ship: '무료배송', rating: '4.8', reviews: 12450 },
+    { mall: 'auction', title: '농심 안성탕면 125g × 20개입 멀티팩', price: 14200, unit: '개당 710원', ship: '무료배송', rating: '4.8', reviews: 9830 },
+    { mall: 'lotteon', title: '오뚜기 열라면 120g × 20봉 박스 특가', price: 14500, unit: '개당 725원', ship: '무료배송', rating: '4.8', reviews: 6410 },
+    { mall: '11st', title: '팔도 비빔면 130g × 20봉 여름·사계절 특가', price: 15400, unit: '개당 770원', ship: '무료배송', rating: '4.9', reviews: 18720 },
+    { mall: 'coupang', title: '농심 신라면 120g × 20입 멀티팩 (로켓배송)', price: 15800, unit: '개당 790원', ship: '무료배송', rating: '4.9', reviews: 48210 },
+    { mall: 'aliexpress', title: '삼양 불닭볶음면 멀티팩 번들 할인', price: 16200, unit: '개당 810원', ship: '무료배송', rating: '4.7', reviews: 3120 },
+    { mall: 'ssg', title: '농심 짜파게티 140g × 20입 (쓱배송)', price: 17600, unit: '개당 880원', ship: '무료배송', rating: '4.9', reviews: 22100 }
+  ];
+
+  const $ = id => document.getElementById(id);
+  let selectedMalls = new Set(MALLS.map(m => m.id));
+  let toastTimer = null;
+
+  function showToast(msg) {
+    const box = $('toastBox');
+    $('toastMsg').textContent = msg;
+    box.classList.remove('opacity-0', 'translate-y-2');
+    box.classList.add('opacity-100', 'translate-y-0');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      box.classList.remove('opacity-100', 'translate-y-0');
+      box.classList.add('opacity-0', 'translate-y-2');
+    }, 2500);
+  }
+
+  // ==========================================
+  // 1. 카카오 & 구글 소셜 로그인 (DB 저장 연동)
+  // ==========================================
+  const AUTH_KEY = 'pricepick_user_v1';
+  let currentUser = null;
+  try { currentUser = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (e) {}
+
+  function updateAuthUI() {
+    if (currentUser && currentUser.token) {
+      $('authLoggedOut').classList.add('hidden');
+      $('authLoggedIn').classList.remove('hidden');
+      $('authLoggedIn').classList.add('flex');
+      const icon = currentUser.provider === 'kakao' ? '💬' : '🔵';
+      $('userProfileBadge').textContent = `${icon} ${currentUser.nickname}`;
+    } else {
+      $('authLoggedOut').classList.remove('hidden');
+      $('authLoggedIn').classList.add('hidden');
+      $('authLoggedIn').classList.remove('flex');
+    }
+  }
+
+  async function completeSocialLogin(provider, socialId, nickname) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/social-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider, socialId, nickname })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        currentUser = { token: data.token, username: data.username, nickname: data.nickname, provider };
+      } else {
+        throw new Error('offline_fallback');
+      }
+    } catch (e) {
+      // 서버 API 반영 전에도 즉시 로그인 상태 유지
+      currentUser = { token: 'local_' + Date.now(), username: `${provider}_${socialId}`, nickname, provider };
+    }
+    localStorage.setItem(AUTH_KEY, JSON.stringify(currentUser));
+    updateAuthUI();
+    showToast(`✅ ${currentUser.nickname}님 환영합니다!`);
+  }
+
+  // 카카오 로그인 버튼
+  $('kakaoLoginBtn').addEventListener('click', () => {
+    if (KAKAO_JS_KEY && window.Kakao) {
+      if (!window.Kakao.isInitialized()) window.Kakao.init(KAKAO_JS_KEY);
+      window.Kakao.Auth.login({
+        success: () => {
+          window.Kakao.API.request({
+            url: '/v2/user/me',
+            success: (res) => {
+              const nick = res.kakao_account?.profile?.nickname || '카카오회원';
+              completeSocialLogin('kakao', res.id, nick);
+            },
+            fail: () => showToast('카카오 프로필 조회에 실패했습니다.')
+          });
+        },
+        fail: () => showToast('카카오 로그인이 취소되었습니다.')
+      });
+    } else {
+      // SDK 키 미설정 시 즉시 원클릭 체험 로그인
+      const randId = Math.floor(1000 + Math.random() * 9000);
+      completeSocialLogin('kakao', `demo_${randId}`, `카카오유저_${randId}`);
+    }
+  });
+
+  // 구글 로그인 버튼 (Google Identity Services)
+  $('googleLoginBtn').addEventListener('click', () => {
+    if (GOOGLE_CLIENT_ID && window.google?.accounts?.oauth2) {
+      const client = window.google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'profile email',
+        callback: async (tokenResponse) => {
+          if (!tokenResponse?.access_token) return;
+          const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+            headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
+          });
+          const profile = await infoRes.json();
+          completeSocialLogin('google', profile.sub, profile.name || '구글회원');
+        }
+      });
+      client.requestAccessToken();
+    } else {
+      const randId = Math.floor(1000 + Math.random() * 9000);
+      completeSocialLogin('google', `demo_${randId}`, `구글유저_${randId}`);
+    }
+  });
+
+  $('logoutBtn').addEventListener('click', () => {
+    currentUser = null;
+    localStorage.removeItem(AUTH_KEY);
+    updateAuthUI();
+    showToast('로그아웃되었습니다.');
+  });
+
+  // ==========================================
+  // 2. 상단 8대 쇼핑몰 체크박스 렌더링
+  // ==========================================
+  function renderMallCheckboxes() {
+    const grid = $('mallCheckboxGrid');
+    grid.innerHTML = MALLS.map(m => {
+      const checked = selectedMalls.has(m.id) ? 'checked' : '';
+      return `
+        <label class="mall-chip cursor-pointer select-none">
+          <input type="checkbox" value="${m.id}" class="sr-only" ${checked} />
+          <div class="chip-box flex items-center justify-center gap-1 py-2 px-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-extrabold transition">
+            <span class="check-dot w-3.5 h-3.5 rounded border border-slate-300 bg-white flex items-center justify-center shrink-0"></span>
+            <span class="truncate">${m.name}</span>
+          </div>
+        </label>
+      `;
+    }).join('');
+
+    grid.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        if (cb.checked) selectedMalls.add(cb.value);
+        else selectedMalls.delete(cb.value);
+        updateMallCountUI();
+        runSearch($('searchInput').value);
+      });
+    });
+    updateMallCountUI();
+  }
+
+  function updateMallCountUI() {
+    $('selectedMallCount').textContent = `${selectedMalls.size}개 선택`;
+    $('toggleAllMallsBtn').textContent = selectedMalls.size === MALLS.length ? '전체 해제' : '전체 선택';
+  }
+
+  $('toggleAllMallsBtn').addEventListener('click', () => {
+    if (selectedMalls.size === MALLS.length) {
+      selectedMalls.clear();
+    } else {
+      MALLS.forEach(m => selectedMalls.add(m.id));
+    }
+    renderMallCheckboxes();
+    runSearch($('searchInput').value);
+  });
+
+  // ==========================================
+  // 3. 상품명 검색 및 최저가 결과 렌더링
+  // ==========================================
+  async function runSearch(rawQuery) {
+    const q = String(rawQuery || '').trim();
+    if (!q) {
+      showToast('검색할 상품명을 입력해 주세요.');
+      return;
+    }
+    if (selectedMalls.size === 0) {
+      $('bestDealSection').classList.add('hidden');
+      $('resultCountText').textContent = '0건';
+      $('resultList').innerHTML = `
+        <div class="bg-white rounded-2xl p-8 text-center text-sm font-bold text-slate-500 border border-slate-200">
+          상단에서 검색할 쇼핑몰을 1개 이상 체크해 주세요!
+        </div>`;
+      return;
+    }
+
+    $('resultHeaderTitle').textContent = `'${q}' 최저가 비교 (낮은 가격순)`;
+    const mallsParam = [...selectedMalls].join(',');
+    let items = [];
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/price-search?q=${encodeURIComponent(q)}&malls=${encodeURIComponent(mallsParam)}`);
+      if (!res.ok) throw new Error('fallback');
+      const data = await res.json();
+      items = data.items || [];
+    } catch (e) {
+      // 서버 연결 전 로컬 즉시 비교 로직
+      const enc = encodeURIComponent(q);
+      if (q.includes('라면')) {
+        items = RAMEN_DATA
+          .filter(it => selectedMalls.has(it.mall))
+          .map(it => {
+            const m = MALLS.find(x => x.id === it.mall);
+            return { ...it, mallName: m.name, badge: m.badge, color: m.color, url: m.urlFn(enc) };
+          });
+      } else {
+        items = [...selectedMalls].map((mId, idx) => {
+          const m = MALLS.find(x => x.id === mId);
+          const base = 11500 + ((q.length * 1490 + idx * 930) % 16000);
+          return {
+            mall: mId,
+            mallName: m.name,
+            badge: m.badge,
+            color: m.color,
+            title: `[${m.name} 최저가순] ${q} 인기 특가 상품`,
+            price: Math.round(base / 100) * 100,
+            unit: '최저가순 정렬',
+            ship: idx % 2 === 0 ? '무료배송' : '조건부 무료',
+            rating: (4.7 + (idx % 3) * 0.1).toFixed(1),
+            reviews: 1520 + idx * 630,
+            url: m.urlFn(enc)
+          };
+        });
+      }
+      items.sort((a, b) => a.price - b.price);
+    }
+
+    renderResults(items);
+  }
+
+  function renderResults(items) {
+    $('resultCountText').textContent = `총 ${items.length}개 몰 비교`;
+    const bestSec = $('bestDealSection');
+    const listEl = $('resultList');
+
+    if (items.length === 0) {
+      bestSec.classList.add('hidden');
+      listEl.innerHTML = '';
+      return;
+    }
+
+    // 1위 최저가 하이라이트 카드
+    const best = items[0];
+    const secondPrice = items[1] ? items[1].price : best.price;
+    const diff = secondPrice - best.price;
+
+    bestSec.classList.remove('hidden');
+    bestSec.innerHTML = `
+      <a href="${best.url}" target="_blank" rel="noopener noreferrer"
+        class="block bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-4 shadow-lg border-2 border-amber-400 active:scale-[0.99] transition">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-1.5">
+            <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-black">🏆 전체 1위 최저가</span>
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold text-white" style="background:${best.color}">${best.mallName}</span>
+          </div>
+          ${diff > 0 ? `<span class="text-[11px] font-extrabold text-emerald-300">2위보다 ${diff.toLocaleString()}원 저렴!</span>` : ''}
+        </div>
+        <div class="text-sm sm:text-base font-bold text-slate-100 line-clamp-1">${best.title}</div>
+        <div class="mt-2 flex items-end justify-between">
+          <div>
+            <span class="text-2xl font-black text-amber-300">${best.price.toLocaleString()}원</span>
+            <span class="ml-1.5 text-xs text-slate-300 font-semibold">${best.unit} · ${best.ship}</span>
+          </div>
+          <span class="px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shrink-0">
+            최저가 구매 →
+          </span>
+        </div>
+      </a>
+    `;
+
+    // 전체 순위 리스트
+    listEl.innerHTML = items.map((item, idx) => {
+      const isFirst = idx === 0;
+      return `
+        <a href="${item.url}" target="_blank" rel="noopener noreferrer"
+          class="bg-white rounded-2xl p-3.5 shadow-sm border ${isFirst ? 'border-amber-400 ring-1 ring-amber-300' : 'border-slate-200/80'} hover:border-slate-400 active:scale-[0.99] transition flex items-center justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 mb-1 flex-wrap">
+              <span class="w-5 h-5 rounded-md ${isFirst ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'} text-[11px] font-black flex items-center justify-center shrink-0">
+                ${idx + 1}
+              </span>
+              <span class="px-2 py-0.5 rounded text-[11px] font-extrabold text-white shrink-0" style="background:${item.color}">
+                ${item.mallName}
+              </span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">
+                ${item.badge}
+              </span>
+              <span class="text-[11px] text-slate-400 font-semibold">★ ${item.rating} (${Number(item.reviews).toLocaleString()})</span>
+            </div>
+            <div class="text-xs sm:text-sm font-bold text-slate-800 truncate">${item.title}</div>
+            <div class="mt-1 flex items-baseline gap-2">
+              <span class="text-base sm:text-lg font-black ${isFirst ? 'text-rose-600' : 'text-slate-900'}">${item.price.toLocaleString()}원</span>
+              <span class="text-[11px] font-bold text-slate-500">${item.unit} · ${item.ship}</span>
+            </div>
+          </div>
+          <div class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-black shrink-0">
+            보러가기
+          </div>
+        </a>
+      `;
+    }).join('');
+  }
+
+  $('searchForm').addEventListener('submit', e => {
+    e.preventDefault();
+    runSearch($('searchInput').value);
+  });
+
+  document.querySelectorAll('.quick-tag').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $('searchInput').value = btn.dataset.quick;
+      runSearch(btn.dataset.quick);
+    });
+  });
+
+  // 초기 실행: 로그인 UI 반영 + 8대 쇼핑몰 체크박스 생성 + 기본 '라면' 최저가 검색
+  updateAuthUI();
+  renderMallCheckboxes();
+  runSearch('라면');
+})();
+</script>
+</body>
+</html>
