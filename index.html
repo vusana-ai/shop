@@ -37,12 +37,12 @@
 
       <!-- 우측 알람 설정 컨트롤 -->
       <div class="flex items-center gap-1.5 bg-slate-900/95 border border-slate-800 rounded-xl px-2.5 py-1.5 shrink-0">
-        <span id="alarmBellIcon" class="text-xs">🔔</span>
+        <span id="alarmBellIcon" class="text-xs leading-none">🔔</span>
         <input type="time" id="alarmTimeInput" value="07:05" aria-label="알람 시간 설정"
-          class="bg-transparent text-white text-[11px] sm:text-xs font-extrabold focus:outline-none disabled:text-slate-500 cursor-pointer" />
-        <label class="relative inline-flex items-center cursor-pointer ml-0.5" title="특가 알람 켜기/끄기">
+          class="bg-transparent text-white text-[11px] sm:text-xs font-extrabold leading-none focus:outline-none disabled:text-slate-500 cursor-pointer" />
+        <label class="relative inline-flex items-center cursor-pointer ml-1 shrink-0" title="특가 알람 켜기/끄기">
           <input type="checkbox" id="alarmToggle" class="sr-only peer" checked />
-          <div class="w-8 h-4.5 bg-slate-700 rounded-full peer peer-checked:bg-rose-600 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:after:translate-x-3.5"></div>
+          <div class="relative w-9 h-5 bg-slate-700 rounded-full peer peer-checked:bg-rose-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:shadow-sm after:transition-transform after:duration-200 peer-checked:after:translate-x-4"></div>
         </label>
       </div>
     </div>
