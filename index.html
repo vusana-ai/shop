@@ -136,7 +136,7 @@
   const $ = id => document.getElementById(id);
 
   // ==========================================================================
-  // 🛒 8대 쇼핑몰 설정 (추후 API 확보 시 ready: true 로 바꾸고 엔드포인트만 연결)
+  // 🛒 8대 쇼핑몰 설정
   // ==========================================================================
   const MALLS = [
     {
@@ -149,7 +149,14 @@
       footer: '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
     },
     { id: 'naver',   name: '네이버',         ready: false },
-    { id: 'gmarket', name: 'G마켓',          ready: false },
+    {
+      id: 'gmarket',
+      name: 'G마켓',
+      ready: true,
+      dealsUrl: `${API_BASE_URL}/api/shop/gmarket/deals`,
+      searchUrl: (q) => `${API_BASE_URL}/api/shop/gmarket/search?q=${encodeURIComponent(q)}`,
+      footer: '이 포스팅은 제휴마케팅이 포함된 광고로 커미션을 지급 받습니다.'
+    },
     { id: 'auction', name: '옥션',           ready: false },
     { id: '11st',    name: '11번가',         ready: false },
     { id: 'ssg',     name: 'SSG닷컴',        ready: false },
@@ -421,7 +428,7 @@
                   ${best.discountRate > 0 ? `<span class="text-lg font-black text-rose-400">${best.discountRate}%</span>` : ''}
                   <span class="text-xl sm:text-2xl font-black text-amber-300">${best.price.toLocaleString()}원</span>
                 </div>
-                <div class="text-[10px] text-emerald-300 font-bold mt-0.5">쿠폰·와우 추가할인 확인</div>
+                <div class="text-[10px] text-emerald-300 font-bold mt-0.5">${best.subText || '쿠폰·와우 추가할인 확인'}</div>
               </div>
               <span class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shrink-0 shadow">${mall.name}특가 확인 →</span>
             </div>
@@ -452,7 +459,7 @@
                   ${item.discountRate > 0 ? `<span class="text-sm sm:text-base font-black text-rose-600">${item.discountRate}%</span>` : ''}
                   <span class="text-base sm:text-lg font-black text-slate-900">${item.price.toLocaleString()}원</span>
                 </div>
-                <div class="text-[10px] text-emerald-700 font-bold">쿠폰·와우 추가할인 확인</div>
+                <div class="text-[10px] text-emerald-700 font-bold">${item.subText || '쿠폰·와우 추가할인 확인'}</div>
               </div>
               <span class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-black shrink-0">${mall.name}특가 확인 →</span>
             </div>
