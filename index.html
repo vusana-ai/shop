@@ -75,8 +75,15 @@
         <!-- 구분선 -->
         <div class="my-2.5 border-t border-dashed border-slate-200"></div>
 
-        <!-- 하단: 추가 제휴 쇼핑몰·브랜드 (한글순) -->
-        <div class="text-[10px] font-black text-slate-500 mb-1.5 px-0.5">전체 제휴 쇼핑몰 · 브랜드 (가나다순)</div>
+        <!-- 하단: 추가 제휴 쇼핑몰·브랜드 (한글순 + 전체선택/해제) -->
+        <div class="flex items-center justify-between mb-1.5 px-0.5">
+          <span class="text-[10px] font-black text-slate-500">전체 제휴 쇼핑몰 · 브랜드 (가나다순)</span>
+          <label class="inline-flex items-center gap-1 text-[11px] font-black text-rose-600 cursor-pointer select-none bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 hover:bg-rose-100">
+            <input type="checkbox" id="toggleAllExtraChk" class="sr-only" />
+            <span id="toggleAllExtraBox" class="w-3.5 h-3.5 rounded bg-white border border-rose-400 text-transparent flex items-center justify-center text-[9px]">✓</span>
+            <span>전체선택</span>
+          </label>
+        </div>
         <div id="extraMallGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
       </div>
     </section>
@@ -510,6 +517,29 @@
         triggerImmediateReload();
       });
     });
+
+    const allExtraChk = $('toggleAllExtraChk');
+    const allExtraBox = $('toggleAllExtraBox');
+    if (allExtraChk && allExtraBox) {
+      const isAllExtra = EXTRA_MALLS.every(m => checkedMallIds.includes(m.id));
+      allExtraChk.checked = isAllExtra;
+      allExtraBox.className = isAllExtra
+        ? 'w-3.5 h-3.5 rounded bg-rose-600 text-white flex items-center justify-center text-[9px]'
+        : 'w-3.5 h-3.5 rounded bg-white border border-rose-400 text-transparent flex items-center justify-center text-[9px]';
+
+      allExtraChk.onchange = () => {
+        const extraIds = EXTRA_MALLS.map(m => m.id);
+        if (allExtraChk.checked) {
+          checkedMallIds = [...new Set([...checkedMallIds, ...extraIds])];
+        } else {
+          const remaining = checkedMallIds.filter(id => !extraIds.includes(id));
+          checkedMallIds = remaining.length > 0 ? remaining : [TOP_MALLS[0].id];
+        }
+        try { localStorage.setItem(STORAGE_MALLS_KEY, JSON.stringify(checkedMallIds)); } catch (_) {}
+        renderMallCheckboxes();
+        triggerImmediateReload();
+      };
+    }
   }
 
   function interleaveItems(arrays) {
