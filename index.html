@@ -298,8 +298,20 @@
 
   const ALL_MALLS = [...TOP_MALLS, ...EXTRA_MALLS];
 
-  // 초기 기본 선택: 쿠팡 + G마켓
-  let checkedMallIds = ['coupang', 'gmarket'];
+  // 앱 재실행 시에도 체크한 쇼핑몰 목록 유지 (localStorage 저장)
+  const STORAGE_MALLS_KEY = 'shop_checked_malls';
+  function loadSavedMallIds() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_MALLS_KEY) || 'null');
+      if (Array.isArray(saved)) {
+        const valid = saved.filter(id => ALL_MALLS.some(m => m.id === id));
+        if (valid.length > 0) return valid;
+      }
+    } catch (_) {}
+    return ['coupang', 'gmarket'];
+  }
+
+  let checkedMallIds = loadSavedMallIds();
   let isMallOpen = false;
   let rawItems = [];
   let sortMode = 'recommend';
@@ -493,6 +505,7 @@
           }
           checkedMallIds = checkedMallIds.filter(x => x !== id);
         }
+        try { localStorage.setItem(STORAGE_MALLS_KEY, JSON.stringify(checkedMallIds)); } catch (_) {}
         renderMallCheckboxes();
         triggerImmediateReload();
       });
