@@ -134,7 +134,9 @@
 
   // ==========================================================================
   // 🛒 8대 쇼핑몰 설정
+  // 1.쿠팡 2.이마트몰 3.G마켓 4.옥션 5.현대홈쇼핑 6.롯데온 7.롯데홈쇼핑 8.롯데하이마트
   // ==========================================================================
+  const LP_FOOTER = '이 포스팅은 제휴마케팅이 포함된 광고로 커미션을 지급 받습니다.';
   const MALLS = [
     {
       id: 'coupang',
@@ -146,24 +148,72 @@
       analyzeUrl: `${API_BASE_URL}/api/shop/analyze-url`,
       footer: '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
     },
-    { id: 'naver',   name: '네이버',         ready: false },
+    {
+      id: 'emart',
+      name: '이마트몰',
+      badgeCls: 'bg-amber-500 text-slate-950',
+      ready: true,
+      dealsUrl: `${API_BASE_URL}/api/shop/lp/emart/deals`,
+      searchUrl: (q) => `${API_BASE_URL}/api/shop/lp/emart/search?q=${encodeURIComponent(q)}`,
+      footer: LP_FOOTER
+    },
     {
       id: 'gmarket',
       name: 'G마켓',
       badgeCls: 'bg-emerald-600 text-white',
       ready: true,
-      dealsUrl: `${API_BASE_URL}/api/shop/gmarket/deals`,
-      searchUrl: (q) => `${API_BASE_URL}/api/shop/gmarket/search?q=${encodeURIComponent(q)}`,
-      footer: '이 포스팅은 제휴마케팅이 포함된 광고로 커미션을 지급 받습니다.'
+      dealsUrl: `${API_BASE_URL}/api/shop/lp/gmarket/deals`,
+      searchUrl: (q) => `${API_BASE_URL}/api/shop/lp/gmarket/search?q=${encodeURIComponent(q)}`,
+      footer: LP_FOOTER
     },
-    { id: 'auction', name: '옥션',           ready: false },
-    { id: '11st',    name: '11번가',         ready: false },
-    { id: 'ssg',     name: 'SSG닷컴',        ready: false },
-    { id: 'lotteon', name: '롯데온',         ready: false },
-    { id: 'ali',     name: '알리익스프레스', ready: false }
+    {
+      id: 'auction',
+      name: '옥션',
+      badgeCls: 'bg-red-600 text-white',
+      ready: true,
+      dealsUrl: `${API_BASE_URL}/api/shop/lp/auction/deals`,
+      searchUrl: (q) => `${API_BASE_URL}/api/shop/lp/auction/search?q=${encodeURIComponent(q)}`,
+      footer: LP_FOOTER
+    },
+    {
+      id: 'hmall',
+      name: '현대홈쇼핑',
+      badgeCls: 'bg-teal-600 text-white',
+      ready: true,
+      dealsUrl: `${API_BASE_URL}/api/shop/lp/hmall/deals`,
+      searchUrl: (q) => `${API_BASE_URL}/api/shop/lp/hmall/search?q=${encodeURIComponent(q)}`,
+      footer: LP_FOOTER
+    },
+    {
+      id: 'lotteon',
+      name: '롯데온',
+      badgeCls: 'bg-rose-500 text-white',
+      ready: true,
+      dealsUrl: `${API_BASE_URL}/api/shop/lp/lotteon/deals`,
+      searchUrl: (q) => `${API_BASE_URL}/api/shop/lp/lotteon/search?q=${encodeURIComponent(q)}`,
+      footer: LP_FOOTER
+    },
+    {
+      id: 'lotteimall',
+      name: '롯데홈쇼핑',
+      badgeCls: 'bg-pink-600 text-white',
+      ready: true,
+      dealsUrl: `${API_BASE_URL}/api/shop/lp/lotteimall/deals`,
+      searchUrl: (q) => `${API_BASE_URL}/api/shop/lp/lotteimall/search?q=${encodeURIComponent(q)}`,
+      footer: LP_FOOTER
+    },
+    {
+      id: 'himart',
+      name: '롯데하이마트',
+      badgeCls: 'bg-blue-600 text-white',
+      ready: true,
+      dealsUrl: `${API_BASE_URL}/api/shop/lp/himart/deals`,
+      searchUrl: (q) => `${API_BASE_URL}/api/shop/lp/himart/search?q=${encodeURIComponent(q)}`,
+      footer: LP_FOOTER
+    }
   ];
 
-  // 체크박스로 선택한 ID 목록과 실제 '적용완료'된 ID 목록 분리
+  // 초기 기본 선택: 쿠팡 + G마켓 (원하는 쇼핑몰 추가 체크 후 '적용완료' 클릭)
   let checkedMallIds = ['coupang', 'gmarket'];
   let appliedMallIds = ['coupang', 'gmarket'];
   let rawItems = [];
@@ -259,8 +309,10 @@
     const ids = malls.map(m => m.id);
     if (ids.length === 1) {
       $('affiliateFooter').textContent = malls[0].footer || '';
-    } else {
+    } else if (ids.includes('coupang')) {
       $('affiliateFooter').textContent = '이 포스팅은 쿠팡 파트너스 활동 및 제휴마케팅이 포함된 광고로 이에 따른 일정액의 커미션을 제공받습니다.';
+    } else {
+      $('affiliateFooter').textContent = LP_FOOTER;
     }
   }
 
@@ -269,37 +321,20 @@
     $('checkedCountText').textContent = `${checkedMallIds.length}개 선택됨`;
 
     grid.innerHTML = MALLS.map(mall => {
-      if (mall.ready) {
-        const isChecked = checkedMallIds.includes(mall.id);
-        return `
-          <label data-mall="${mall.id}"
-            class="mall-item flex items-center justify-between px-2.5 py-2 rounded-xl border ${
-              isChecked
-                ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
-                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
-            } transition cursor-pointer select-none">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <input type="checkbox" class="mall-chk sr-only" value="${mall.id}" ${isChecked ? 'checked' : ''} />
-              <span class="w-4 h-4 rounded flex items-center justify-center text-[10px] font-black shrink-0 ${
-                isChecked ? 'bg-rose-500 text-white' : 'bg-slate-100 border border-slate-300 text-transparent'
-              }">✓</span>
-              <span class="text-xs font-black truncate">${mall.name}</span>
-            </div>
-            <span class="px-1.5 py-0.5 rounded ${
-              isChecked ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-100 text-slate-500'
-            } text-[9px] font-extrabold shrink-0">실시간</span>
-          </label>
-        `;
-      }
+      const isChecked = checkedMallIds.includes(mall.id);
       return `
-        <button type="button" data-mall="${mall.id}"
-          class="mall-disabled-btn flex items-center justify-between px-2.5 py-2 rounded-xl bg-slate-100 text-slate-400 border border-slate-200/80 hover:bg-slate-200/60 transition cursor-pointer">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="w-4 h-4 rounded bg-slate-200 border border-slate-300 shrink-0"></span>
-            <span class="text-xs font-extrabold truncate">${mall.name}</span>
-          </div>
-          <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black shrink-0">준비중</span>
-        </button>
+        <label data-mall="${mall.id}"
+          class="mall-item flex items-center gap-1.5 px-2.5 py-2 rounded-xl border ${
+            isChecked
+              ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+          } transition cursor-pointer select-none">
+          <input type="checkbox" class="mall-chk sr-only" value="${mall.id}" ${isChecked ? 'checked' : ''} />
+          <span class="w-4 h-4 rounded flex items-center justify-center text-[10px] font-black shrink-0 ${
+            isChecked ? 'bg-rose-500 text-white' : 'bg-slate-100 border border-slate-300 text-transparent'
+          }">✓</span>
+          <span class="text-xs font-black truncate">${mall.name}</span>
+        </label>
       `;
     }).join('');
 
@@ -317,13 +352,6 @@
           checkedMallIds = checkedMallIds.filter(x => x !== id);
         }
         renderMallCheckboxes();
-      });
-    });
-
-    document.querySelectorAll('.mall-disabled-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const target = MALLS.find(m => m.id === btn.dataset.mall);
-        if (target) showToast(`⏳ ${target.name} 특가 API 연동은 현재 준비중입니다.`);
       });
     });
   }
@@ -367,15 +395,19 @@
     try {
       const results = await Promise.all(
         malls.map(async mall => {
-          const res = await fetch(mall.dealsUrl);
-          const data = await res.json();
-          if (!res.ok) throw new Error(`${mall.name}: ${data.error || '조회 실패'}`);
-          return (data.items || []).map(item => ({
-            ...item,
-            mallId: mall.id,
-            mallName: mall.name,
-            mallBadgeCls: mall.badgeCls
-          }));
+          try {
+            const res = await fetch(mall.dealsUrl);
+            const data = await res.json();
+            if (!res.ok) return [];
+            return (data.items || []).map(item => ({
+              ...item,
+              mallId: mall.id,
+              mallName: mall.name,
+              mallBadgeCls: mall.badgeCls
+            }));
+          } catch (_) {
+            return [];
+          }
         })
       );
 
@@ -409,25 +441,29 @@
 
       const results = await Promise.all(
         malls.map(async mall => {
-          let res;
-          if (isUrl && mall.analyzeUrl) {
-            res = await fetch(mall.analyzeUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ url: q })
-            });
-          } else {
-            res = await fetch(mall.searchUrl(q));
+          try {
+            let res;
+            if (isUrl && mall.analyzeUrl) {
+              res = await fetch(mall.analyzeUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: q })
+              });
+            } else {
+              res = await fetch(mall.searchUrl(q));
+            }
+            const data = await res.json();
+            if (!res.ok) return [];
+            if (data.extractedTitle) extractedTitle = data.extractedTitle;
+            return (data.items || []).map(item => ({
+              ...item,
+              mallId: mall.id,
+              mallName: mall.name,
+              mallBadgeCls: mall.badgeCls
+            }));
+          } catch (_) {
+            return [];
           }
-          const data = await res.json();
-          if (!res.ok) return [];
-          if (data.extractedTitle) extractedTitle = data.extractedTitle;
-          return (data.items || []).map(item => ({
-            ...item,
-            mallId: mall.id,
-            mallName: mall.name,
-            mallBadgeCls: mall.badgeCls
-          }));
         })
       );
 
@@ -493,7 +529,7 @@
 
     if (items.length === 0) {
       bestSec.classList.add('hidden');
-      listEl.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-sm font-bold text-slate-500 border border-slate-200">검색된 상품이 없습니다. 다른 검색어로 시도해 보세요.</div>`;
+      listEl.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-sm font-bold text-slate-500 border border-slate-200">현재 해당 쇼핑몰의 등록된 특가 상품이 없거나 검색 결과가 없습니다.</div>`;
       return;
     }
 
