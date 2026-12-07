@@ -75,14 +75,21 @@
         <!-- 구분선 -->
         <div class="my-2.5 border-t border-dashed border-slate-200"></div>
 
-        <!-- 하단: 추가 제휴 쇼핑몰·브랜드 (한글순 + 전체선택/해제) -->
-        <div class="flex items-center justify-between mb-1.5 px-0.5">
-          <span class="text-[10px] font-black text-slate-500">전체 제휴 쇼핑몰 · 브랜드 (가나다순)</span>
-          <label class="inline-flex items-center gap-1 text-[11px] font-black text-rose-600 cursor-pointer select-none bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 hover:bg-rose-100">
-            <input type="checkbox" id="toggleAllExtraChk" class="sr-only" />
-            <span id="toggleAllExtraBox" class="w-3.5 h-3.5 rounded bg-white border border-rose-400 text-transparent flex items-center justify-center text-[9px]">✓</span>
-            <span>전체선택</span>
-          </label>
+        <!-- 하단: 추가 제휴 쇼핑몰·브랜드 (한글순 + 전체선택/해제 + 접기 버튼) -->
+        <div class="flex items-center justify-between gap-1.5 mb-1.5 px-0.5">
+          <span class="text-[10px] font-black text-slate-500 truncate">전체 제휴 쇼핑몰 · 브랜드 (가나다순)</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <label class="inline-flex items-center gap-1 text-[11px] font-black text-rose-600 cursor-pointer select-none bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 hover:bg-rose-100">
+              <input type="checkbox" id="toggleAllExtraChk" class="sr-only" />
+              <span id="toggleAllExtraBox" class="w-3.5 h-3.5 rounded bg-white border border-rose-400 text-transparent flex items-center justify-center text-[9px]">✓</span>
+              <span>전체선택</span>
+            </label>
+            <button type="button" id="mallToggleBtnSub"
+              class="inline-flex items-center gap-1 text-[11px] font-extrabold text-slate-600 bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded-md cursor-pointer">
+              <span id="mallToggleHintSub">접기</span>
+              <span id="mallChevronSub" class="text-slate-500 text-[10px] transition-transform duration-200" style="transform: rotate(180deg);">▼</span>
+            </button>
+          </div>
         </div>
         <div id="extraMallGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
       </div>
@@ -405,25 +412,35 @@
   }
 
   // ==========================================================================
-  // 📂 쇼핑몰 선택 패널 펼침 / 접힘 토글
+  // 📂 쇼핑몰 선택 패널 펼침 / 접힘 토글 (상단 + 중단 동일 연동)
   // ==========================================================================
   function setMallOpen(open) {
     isMallOpen = open;
     const panel = $('mallDropdownPanel');
     const chevron = $('mallChevron');
     const hint = $('mallToggleHint');
+    const chevronSub = $('mallChevronSub');
+    const hintSub = $('mallToggleHintSub');
     if (isMallOpen) {
       panel.classList.remove('hidden');
       chevron.style.transform = 'rotate(180deg)';
       hint.textContent = '접기';
+      if (chevronSub) chevronSub.style.transform = 'rotate(180deg)';
+      if (hintSub) hintSub.textContent = '접기';
     } else {
       panel.classList.add('hidden');
       chevron.style.transform = 'rotate(0deg)';
       hint.textContent = '펼침';
+      if (chevronSub) chevronSub.style.transform = 'rotate(0deg)';
+      if (hintSub) hintSub.textContent = '펼침';
     }
   }
 
   $('mallToggleBtn').addEventListener('click', () => {
+    setMallOpen(!isMallOpen);
+  });
+
+  $('mallToggleBtnSub').addEventListener('click', () => {
     setMallOpen(!isMallOpen);
   });
 
