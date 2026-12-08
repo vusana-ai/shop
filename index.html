@@ -120,15 +120,21 @@
     <!-- 1위 하이라이트 카드 -->
     <section id="bestDealSection" class="hidden"></section>
 
-    <!-- 리스트 헤더 + 정렬 컨트롤 (추천·인기순 / 가격 낮은순) -->
+    <!-- 리스트 헤더 + 정렬 컨트롤 (1줄 말줄임 + 꼬리 문구 고정 유지) -->
     <section class="flex flex-col gap-2">
-      <div class="flex items-center justify-between gap-2 px-1 flex-wrap">
-        <div>
-          <h2 id="listTitle" class="text-sm font-black text-slate-800">⚡ 오늘의 통합 특가</h2>
-          <span id="listCount" class="text-[11px] font-bold text-slate-500"></span>
+      <div class="flex items-center justify-between gap-2 px-1">
+        <div class="min-w-0 flex-1 flex flex-col gap-0.5">
+          <h2 id="listTitle" class="flex items-center gap-1 text-sm font-black text-slate-800 min-w-0">
+            <span id="listTitlePrefix" class="truncate">⚡ 오늘의 통합</span>
+            <span id="listTitleSuffix" class="shrink-0">특가</span>
+          </h2>
+          <div id="listCount" class="flex items-center gap-1 text-[11px] font-bold text-slate-500 min-w-0">
+            <span id="listCountPrefix" class="truncate"></span>
+            <span id="listCountSuffix" class="shrink-0"></span>
+          </div>
         </div>
 
-        <div class="flex items-center bg-slate-200/80 p-0.5 rounded-xl text-[11px] font-extrabold">
+        <div class="flex items-center bg-slate-200/80 p-0.5 rounded-xl text-[11px] font-extrabold shrink-0">
           <button type="button" id="sortRecommendBtn"
             class="px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow-sm transition cursor-pointer">
             추천·인기순
@@ -342,6 +348,16 @@
       box.classList.remove('opacity-100', 'translate-y-0');
       box.classList.add('opacity-0', 'translate-y-2');
     }, 2400);
+  }
+
+  function setListTitle(prefix, suffix) {
+    $('listTitlePrefix').textContent = prefix;
+    $('listTitleSuffix').textContent = suffix;
+  }
+
+  function setListCount(prefix, suffix) {
+    $('listCountPrefix').textContent = prefix;
+    $('listCountSuffix').textContent = suffix;
   }
 
   // ==========================================================================
@@ -573,12 +589,12 @@
   async function loadSelectedDeals() {
     const malls = getSelectedMalls();
     const mallNames = malls.map(m => m.name).join(' + ');
-    $('loadingText').textContent = `${mallNames} 실시간 특가 정보를 불러오는 중입니다…`;
+    $('loadingText').textContent = '실시간 특가 정보를 불러오는 중입니다…';
     $('loadingBox').classList.remove('hidden');
     $('bestDealSection').classList.add('hidden');
     $('resultList').innerHTML = '';
     $('parsedBanner').classList.add('hidden');
-    $('listTitle').textContent = `⚡ ${mallNames} 오늘의 특가`;
+    setListTitle(`⚡ ${mallNames}`, '오늘의 특가');
 
     try {
       const results = await Promise.all(
@@ -603,7 +619,7 @@
       renderResults();
     } catch (err) {
       rawItems = [];
-      $('listCount').textContent = '';
+      setListCount('', '');
       $('resultList').innerHTML = `
         <div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center">
           <div class="text-sm font-black text-rose-700 mb-1">상품 조회 실패</div>
@@ -617,7 +633,7 @@
   async function executeSearch(q) {
     const malls = getSelectedMalls();
     const mallNames = malls.map(m => m.name).join(' + ');
-    $('loadingText').textContent = `${mallNames}에서 '${q}' 특가를 검색하는 중입니다…`;
+    $('loadingText').textContent = `'${q}' 특가를 검색하는 중입니다…`;
     $('loadingBox').classList.remove('hidden');
     $('bestDealSection').classList.add('hidden');
     $('resultList').innerHTML = '';
@@ -658,16 +674,16 @@
       if (extractedTitle) {
         $('parsedBanner').classList.remove('hidden');
         $('parsedBanner').innerHTML = `🔗 링크에서 추출된 동일 상품: <span class="underline">${extractedTitle}</span>`;
-        $('listTitle').textContent = `'${extractedTitle}' ${mallNames} 검색 결과`;
+        setListTitle(`'${extractedTitle}' ${mallNames}`, '검색 결과');
       } else {
-        $('listTitle').textContent = `'${q}' ${mallNames} 검색 결과`;
+        setListTitle(`'${q}' ${mallNames}`, '검색 결과');
       }
 
       rawItems = interleaveItems(results);
       renderResults();
     } catch (err) {
       rawItems = [];
-      $('listCount').textContent = '';
+      setListCount('', '');
       $('resultList').innerHTML = `
         <div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center">
           <div class="text-sm font-black text-rose-700 mb-1">상품 검색 실패</div>
@@ -710,7 +726,7 @@
     const mallNames = malls.map(m => m.name).join('·');
     const items = getProcessedItems();
     const sortLabel = sortMode === 'recommend' ? '추천·인기순' : '가격 낮은순';
-    $('listCount').textContent = `${mallNames} 실시간 ${items.length}건 · ${sortLabel}`;
+    setListCount(mallNames, `실시간 ${items.length}건 · ${sortLabel}`);
 
     const bestSec = $('bestDealSection');
     const listEl = $('resultList');
