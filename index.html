@@ -53,9 +53,6 @@
 
   <main class="flex-1 w-full max-w-2xl mx-auto px-3.5 py-2.5 flex flex-col gap-2.5">
 
-    <!-- 제휴 수수료 안내 (첫 화면에서 바로 보이게) -->
-    <p id="affiliateTop" class="text-center text-[11px] font-bold text-slate-600 leading-snug m-0"></p>
-
     <!-- 1. 쇼핑몰 다중 체크 (대표 8대 쇼핑몰 + 구분선 아래 전체 제휴몰 가나다순) -->
     <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
       <button type="button" id="mallToggleBtn"
@@ -559,7 +556,6 @@
     if (ids.length === 1) text = malls[0].footer || '';
     else if (ids.includes('coupang')) text = '이 포스팅은 쿠팡 파트너스 활동 및 제휴마케팅이 포함된 광고로 이에 따른 일정액의 커미션을 제공받습니다.';
     $('affiliateFooter').textContent = text;
-    $('affiliateTop').textContent = text;
   }
 
   function triggerImmediateReload() {
