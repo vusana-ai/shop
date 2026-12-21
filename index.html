@@ -27,7 +27,7 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- 상단 네비게이션 바 + 특가 알람 설정 (기본: 오전 7:05 ON) -->
+  <!-- 상단 네비게이션 바 + 특가 알람 설정 (기본: 꺼짐, 켤 때 광고 수신 동의) -->
   <header class="sticky top-0 z-30 bg-slate-950 text-white shadow-md">
     <div class="max-w-2xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -41,10 +41,10 @@
       <!-- 우측 알람 설정 컨트롤 -->
       <div class="flex items-center gap-1.5 bg-slate-900/95 border border-slate-800 rounded-xl px-2.5 py-1.5 shrink-0">
         <span id="alarmBellIcon" class="text-xs leading-none">🔔</span>
-        <input type="time" id="alarmTimeInput" value="07:05" aria-label="알람 시간 설정"
+        <input type="time" id="alarmTimeInput" value="07:10" aria-label="알람 시간 설정"
           class="bg-transparent text-white text-[11px] sm:text-xs font-extrabold leading-none focus:outline-none disabled:text-slate-500 cursor-pointer" />
         <label class="relative inline-flex items-center cursor-pointer ml-1 shrink-0" title="특가 알람 켜기/끄기">
-          <input type="checkbox" id="alarmToggle" class="sr-only peer" checked />
+          <input type="checkbox" id="alarmToggle" class="sr-only peer" />
           <div class="relative w-9 h-5 bg-slate-700 rounded-full peer peer-checked:bg-rose-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:shadow-sm after:transition-transform after:duration-200 peer-checked:after:translate-x-4"></div>
         </label>
       </div>
@@ -52,6 +52,9 @@
   </header>
 
   <main class="flex-1 w-full max-w-2xl mx-auto px-3.5 py-2.5 flex flex-col gap-2.5">
+
+    <!-- 제휴 수수료 안내 (첫 화면에서 바로 보이게) -->
+    <p id="affiliateTop" class="text-center text-[11px] font-bold text-slate-600 leading-snug m-0"></p>
 
     <!-- 1. 쇼핑몰 다중 체크 (대표 8대 쇼핑몰 + 구분선 아래 전체 제휴몰 가나다순) -->
     <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
@@ -137,7 +140,7 @@
         <div class="flex items-center bg-slate-200/80 p-0.5 rounded-xl text-[11px] font-extrabold shrink-0">
           <button type="button" id="sortRecommendBtn"
             class="px-2.5 py-1 rounded-lg bg-rose-600 text-white shadow-sm transition cursor-pointer">
-            추천·인기순
+            추천순
           </button>
           <button type="button" id="sortPriceBtn"
             class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
@@ -153,6 +156,18 @@
       이 포스팅은 쿠팡 파트너스 활동 및 제휴마케팅이 포함된 광고로 이에 따른 일정액의 커미션을 제공받습니다.
     </footer>
   </main>
+
+  <!-- 알람 광고 수신 동의창 -->
+  <div id="consentBox" role="dialog" aria-modal="true" aria-labelledby="consentTitle" class="hidden fixed inset-0 z-40 bg-slate-950/60 items-center justify-center p-5">
+    <div class="w-full max-w-sm bg-white rounded-2xl p-5 shadow-xl">
+      <h3 id="consentTitle" class="text-base font-black text-slate-900 m-0"></h3>
+      <p id="consentBody" class="text-sm text-slate-700 leading-relaxed mt-2 mb-4"></p>
+      <div class="flex gap-2">
+        <button type="button" id="consentNo" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-black cursor-pointer">동의 안 함</button>
+        <button type="button" id="consentYes" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-black cursor-pointer">동의</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 안내 토스트 -->
   <div id="toastBox" class="pointer-events-none fixed bottom-6 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-200 translate-y-2">
@@ -338,6 +353,27 @@
   let toastTimer = null;
   let fetchDebounceTimer = null;
 
+  // 상품 정보는 글자로만 표시 (수수료 링크 주소는 그대로 유지됨)
+  const esc = v => String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safeUrl = u => {
+    const s = String(u || '').trim();
+    return /^(https?:)?\/\//i.test(s) ? esc(s) : '';
+  };
+  const won = n => (Number(n) || 0).toLocaleString();
+
+  // 쇼핑몰별 마지막 특가 보관: 연결이 끊겨도 상품이 사라지지 않게 최대 24시간 보여준다
+  const KEEP_MS = 24 * 60 * 60 * 1000;
+  function saveLastDeals(id, items, time) {
+    try { localStorage.setItem('shop_last_' + id, JSON.stringify({ time, items: items.slice(0, 40) })); } catch (_) {}
+  }
+  function loadLastDeals(id) {
+    try {
+      const v = JSON.parse(localStorage.getItem('shop_last_' + id) || 'null');
+      if (v && Array.isArray(v.items) && v.items.length && Date.now() - v.time < KEEP_MS) return v;
+    } catch (_) {}
+    return null;
+  }
+
   function showToast(msg) {
     const box = $('toastBox');
     $('toastMsg').textContent = msg;
@@ -361,70 +397,121 @@
   }
 
   // ==========================================================================
-  // 🔔 상단 특가 알람 설정 (기본값: 오전 07:05 ON, OFF 및 시간 변경 가능)
+  // 🔔 상단 특가 알람 설정 (기본값: 꺼짐 / 오전 07:10, 켤 때 동의)
   // ==========================================================================
   function formatKoreanTime(hhmm) {
-    const [hStr, mStr] = (hhmm || '07:05').split(':');
+    const [hStr, mStr] = (hhmm || '07:10').split(':');
     const h = parseInt(hStr, 10);
-    const m = String(mStr || '05').padStart(2, '0');
+    const m = String(mStr || '10').padStart(2, '0');
     const period = h < 12 ? '오전' : '오후';
     const hour12 = h === 0 ? 12 : (h > 12 ? h - 12 : h);
     return `${period} ${hour12}시 ${m}분`;
+  }
+
+  function askConsent(title, body) {
+    return new Promise(done => {
+      const box = $('consentBox');
+      $('consentTitle').textContent = title;
+      $('consentBody').textContent = body;
+      box.classList.remove('hidden');
+      box.classList.add('flex');
+      const close = ok => {
+        box.classList.add('hidden');
+        box.classList.remove('flex');
+        done(ok);
+      };
+      $('consentYes').onclick = () => close(true);
+      $('consentNo').onclick = () => close(false);
+      $('consentNo').focus();
+    });
   }
 
   function initAlarmControls() {
     const toggleEl = $('alarmToggle');
     const timeEl = $('alarmTimeInput');
     const bellEl = $('alarmBellIcon');
+    const get = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+    const set = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+    const isNight = t => t < '08:00' || t >= '21:00';
 
-    const savedOn = localStorage.getItem('shop_alarm_on');
-    const savedTime = localStorage.getItem('shop_alarm_time') || '07:05';
-    const isOn = savedOn === null ? true : savedOn === 'true';
-
-    toggleEl.checked = isOn;
-    timeEl.value = savedTime;
-    timeEl.disabled = !isOn;
-    bellEl.textContent = isOn ? '🔔' : '🔕';
-
-    let deviceId = localStorage.getItem('shop_device_id');
+    let deviceId = get('shop_device_id');
     if (!deviceId) {
       deviceId = 'dev_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-      localStorage.setItem('shop_device_id', deviceId);
+      set('shop_device_id', deviceId);
     }
 
-    async function syncAlarm(notifyUser = false) {
-      const enabled = toggleEl.checked;
-      const time = timeEl.value || '07:05';
+    // 광고 수신에 동의한 적이 있을 때만 켜진 상태로 시작
+    let current = { enabled: get('shop_alarm_on') === 'true' && !!get('shop_ad_consent_at'), time: get('shop_alarm_time') || '07:10' };
 
-      localStorage.setItem('shop_alarm_on', String(enabled));
-      localStorage.setItem('shop_alarm_time', time);
-      timeEl.disabled = !enabled;
-      bellEl.textContent = enabled ? '🔔' : '🔕';
+    function paint(v) {
+      toggleEl.checked = v.enabled;
+      timeEl.value = v.time;
+      timeEl.disabled = !v.enabled;
+      bellEl.textContent = v.enabled ? '🔔' : '🔕';
+    }
 
-      if (notifyUser) {
-        if (enabled) {
-          showToast(`🔔 매일 ${formatKoreanTime(time)} 특가 알람이 설정되었습니다.`);
-        } else {
-          showToast('🔕 특가 알람이 꺼졌습니다.');
-        }
-      }
-
+    async function push(v) {
+      const res = await fetch(`${API_BASE_URL}/api/shop/alarm`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deviceId, enabled: v.enabled, time: v.time,
+          adConsentAt: get('shop_ad_consent_at') || '', nightConsentAt: get('shop_night_consent_at') || ''
+        })
+      });
+      if (!res.ok) throw new Error('alarm ' + res.status);
       if (window.AndroidBridge && typeof window.AndroidBridge.setAlarm === 'function') {
-        window.AndroidBridge.setAlarm(enabled, time, deviceId);
+        window.AndroidBridge.setAlarm(v.enabled, v.time, deviceId);
       }
-
-      try {
-        await fetch(`${API_BASE_URL}/api/shop/alarm`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ deviceId, enabled, time })
-        });
-      } catch (_) {}
     }
 
-    toggleEl.addEventListener('change', () => syncAlarm(true));
-    timeEl.addEventListener('change', () => syncAlarm(true));
-    syncAlarm(false);
+    let busy = false;
+    async function change() {
+      if (busy) { paint(current); return; }
+      busy = true;
+      try {
+        const next = { enabled: toggleEl.checked, time: timeEl.value || current.time };
+        if (next.enabled && !get('shop_ad_consent_at')) {
+          const ok = await askConsent('특가 알람 광고 수신 동의 (선택)',
+            '특가픽이 매일 정한 시간에 쿠팡 골드박스 특가 광고를 앱 알림으로 보내드려요. 동의하지 않아도 앱은 그대로 쓸 수 있고, 위쪽 알람 스위치로 언제든 끌 수 있어요.');
+          if (!ok) {
+            paint(current);
+            set('shop_alarm_on', 'false');
+            push(current).catch(() => {});
+            return;
+          }
+          set('shop_ad_consent_at', new Date().toISOString());
+        }
+        if (next.enabled && isNight(next.time) && !get('shop_night_consent_at')) {
+          const ok = await askConsent('야간 광고 수신 동의 (선택)',
+            `${formatKoreanTime(next.time)}은 야간 시간(밤 9시~아침 8시)이라 동의가 한 번 더 필요해요. 동의하지 않으면 아침 8시에 보내드려요.`);
+          if (ok) set('shop_night_consent_at', new Date().toISOString());
+          else next.time = '08:00'; // 야간 동의를 안 하면 아침 8시로 설정
+        }
+        paint(next);
+        try { await push(next); }
+        catch (_) {
+          paint(current);
+          showToast('⚠️ 알람을 저장하지 못했어요. 잠시 후 다시 해 주세요.');
+          return;
+        }
+        current = next;
+        set('shop_alarm_on', String(next.enabled));
+        set('shop_alarm_time', next.time);
+        showToast(next.enabled ? `🔔 매일 ${formatKoreanTime(next.time)} 특가 알람이 설정되었습니다.` : '🔕 특가 알람이 꺼졌습니다.');
+      } finally { busy = false; }
+    }
+
+    toggleEl.addEventListener('change', change);
+    timeEl.addEventListener('change', change);
+    // 예전 버전에서 알람이 켜져 있던 사용자: 말없이 끄지 않고 동의를 한 번 물어본다
+    if (get('shop_alarm_on') === 'true' && !get('shop_ad_consent_at')) {
+      paint({ enabled: true, time: current.time });
+      change();
+    } else {
+      paint(current);
+      push(current).catch(() => {});
+    }
   }
 
   // ==========================================================================
@@ -468,13 +555,11 @@
   function updateFooterText() {
     const malls = getSelectedMalls();
     const ids = malls.map(m => m.id);
-    if (ids.length === 1) {
-      $('affiliateFooter').textContent = malls[0].footer || '';
-    } else if (ids.includes('coupang')) {
-      $('affiliateFooter').textContent = '이 포스팅은 쿠팡 파트너스 활동 및 제휴마케팅이 포함된 광고로 이에 따른 일정액의 커미션을 제공받습니다.';
-    } else {
-      $('affiliateFooter').textContent = LP_FOOTER;
-    }
+    let text = LP_FOOTER;
+    if (ids.length === 1) text = malls[0].footer || '';
+    else if (ids.includes('coupang')) text = '이 포스팅은 쿠팡 파트너스 활동 및 제휴마케팅이 포함된 광고로 이에 따른 일정액의 커미션을 제공받습니다.';
+    $('affiliateFooter').textContent = text;
+    $('affiliateTop').textContent = text;
   }
 
   function triggerImmediateReload() {
@@ -586,112 +671,139 @@
     return merged;
   }
 
+  // 나중에 누른 요청만 화면에 반영하기 위한 번호
+  let requestNo = 0;
+
+  // 불러오는 동안 기존 상품은 지우지 않고 흐리게만 표시
+  function startLoading(text) {
+    $('loadingText').textContent = text;
+    $('loadingBox').classList.remove('hidden');
+    $('bestDealSection').style.opacity = '0.45';
+    $('resultList').style.opacity = '0.45';
+    return ++requestNo;
+  }
+  function endLoading() {
+    $('loadingBox').classList.add('hidden');
+    $('bestDealSection').style.opacity = '';
+    $('resultList').style.opacity = '';
+  }
+
+  async function getJson(url, opts) {
+    const res = await fetch(url, opts);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '서버 오류');
+    return data;
+  }
+
+  const withMall = (items, mall) => (items || []).map(item => ({
+    ...item, mallId: mall.id, mallName: mall.name, mallBadgeCls: mall.badgeCls
+  }));
+
+  function showNotice(text) {
+    $('parsedBanner').textContent = text;
+    $('parsedBanner').classList.toggle('hidden', !text);
+  }
+
+  function showFailure(names) {
+    rawItems = [];
+    setListCount('', '');
+    $('bestDealSection').classList.add('hidden');
+    $('resultList').innerHTML = `
+      <div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center">
+        <div class="text-sm font-black text-rose-700 mb-1">상품을 불러오지 못했어요</div>
+        <div class="text-xs text-rose-600 mb-3">${esc(names)} 연결이 잠시 원활하지 않아요.</div>
+        <button type="button" id="retryBtn" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-black cursor-pointer">다시 불러오기</button>
+      </div>`;
+    $('retryBtn').addEventListener('click', triggerImmediateReload);
+  }
+
+  function failText(list) {
+    return list.length > 3 ? `${list.slice(0, 3).join(' · ')} 외 ${list.length - 3}곳` : list.join(' · ');
+  }
+
   async function loadSelectedDeals() {
     const malls = getSelectedMalls();
-    const mallNames = malls.map(m => m.name).join(' + ');
-    $('loadingText').textContent = '실시간 특가 정보를 불러오는 중입니다…';
-    $('loadingBox').classList.remove('hidden');
-    $('bestDealSection').classList.add('hidden');
-    $('resultList').innerHTML = '';
-    $('parsedBanner').classList.add('hidden');
-    setListTitle(`⚡ ${mallNames}`, '오늘의 특가');
+    const no = startLoading('특가 정보를 불러오는 중입니다…');
+    const failed = [], old = [];
 
-    try {
-      const results = await Promise.all(
-        malls.map(async mall => {
-          try {
-            const res = await fetch(mall.dealsUrl);
-            const data = await res.json();
-            if (!res.ok) return [];
-            return (data.items || []).map(item => ({
-              ...item,
-              mallId: mall.id,
-              mallName: mall.name,
-              mallBadgeCls: mall.badgeCls
-            }));
-          } catch (_) {
-            return [];
-          }
-        })
-      );
+    const results = await Promise.all(malls.map(async mall => {
+      try {
+        const data = await getJson(mall.dealsUrl);
+        const items = data.items || [];
+        if (items.length) saveLastDeals(mall.id, items, data.updatedAt || Date.now());
+        return withMall(items, mall);
+      } catch (_) {
+        const last = loadLastDeals(mall.id);
+        if (last) { old.push(mall.name); return withMall(last.items, mall); }
+        failed.push(mall.name);
+        return [];
+      }
+    }));
+    if (no !== requestNo) return; // 더 새로운 요청이 있으면 버림
 
-      rawItems = interleaveItems(results);
-      renderResults();
-    } catch (err) {
-      rawItems = [];
-      setListCount('', '');
-      $('resultList').innerHTML = `
-        <div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center">
-          <div class="text-sm font-black text-rose-700 mb-1">상품 조회 실패</div>
-          <div class="text-xs text-rose-600">${err.message}</div>
-        </div>`;
-    } finally {
-      $('loadingBox').classList.add('hidden');
-    }
+    endLoading();
+    setListTitle(`⚡ ${malls.map(m => m.name).join(' + ')}`, '오늘의 특가');
+    rawItems = interleaveItems(results);
+    const notes = [];
+    if (old.length) notes.push(`${failText(old)}: 연결이 잠시 끊겨 마지막으로 불러온 특가를 보여드려요. 가격은 쇼핑몰에서 확인해 주세요.`);
+    if (failed.length && rawItems.length) notes.push(`${failText(failed)}: 지금은 불러오지 못했어요.`);
+    showNotice(notes.join(' '));
+    if (!rawItems.length && failed.length) showFailure(failText(failed));
+    else renderResults();
   }
 
   async function executeSearch(q) {
     const malls = getSelectedMalls();
     const mallNames = malls.map(m => m.name).join(' + ');
-    $('loadingText').textContent = `'${q}' 특가를 검색하는 중입니다…`;
-    $('loadingBox').classList.remove('hidden');
-    $('bestDealSection').classList.add('hidden');
-    $('resultList').innerHTML = '';
-    $('parsedBanner').classList.add('hidden');
+    const no = startLoading(`'${q}' 특가를 검색하는 중입니다…`);
+    const failed = [];
+    let keyword = q, title = '', analyzed = null;
 
-    try {
-      const isUrl = /^https?:\/\//i.test(q);
-      let extractedTitle = '';
-
-      const results = await Promise.all(
-        malls.map(async mall => {
-          try {
-            let res;
-            if (isUrl && mall.analyzeUrl) {
-              res = await fetch(mall.analyzeUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ url: q })
-              });
-            } else {
-              res = await fetch(mall.searchUrl(q));
-            }
-            const data = await res.json();
-            if (!res.ok) return [];
-            if (data.extractedTitle) extractedTitle = data.extractedTitle;
-            return (data.items || []).map(item => ({
-              ...item,
-              mallId: mall.id,
-              mallName: mall.name,
-              mallBadgeCls: mall.badgeCls
-            }));
-          } catch (_) {
-            return [];
-          }
-        })
-      );
-
-      if (extractedTitle) {
-        $('parsedBanner').classList.remove('hidden');
-        $('parsedBanner').innerHTML = `🔗 링크에서 추출된 동일 상품: <span class="underline">${extractedTitle}</span>`;
-        setListTitle(`'${extractedTitle}' ${mallNames}`, '검색 결과');
-      } else {
-        setListTitle(`'${q}' ${mallNames}`, '검색 결과');
+    // 링크를 넣으면 상품명을 먼저 알아낸 뒤, 선택한 모든 쇼핑몰에서 찾는다
+    if (/^https?:\/\//i.test(q)) {
+      try {
+        analyzed = await getJson(TOP_MALLS[0].analyzeUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: q })
+        });
+        title = analyzed.extractedTitle || '';
+        keyword = title.split(/\s+/).slice(0, 3).join(' ');
+      } catch (err) {
+        if (no !== requestNo) return;
+        endLoading();
+        rawItems = [];
+        setListTitle('링크', '검색 결과');
+        renderResults();
+        showNotice('링크에서 상품명을 찾지 못했어요. 상품명을 직접 입력해 주세요.');
+        return;
       }
-
-      rawItems = interleaveItems(results);
-      renderResults();
-    } catch (err) {
-      rawItems = [];
-      setListCount('', '');
-      $('resultList').innerHTML = `
-        <div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center">
-          <div class="text-sm font-black text-rose-700 mb-1">상품 검색 실패</div>
-          <div class="text-xs text-rose-600">${err.message}</div>
-        </div>`;
-    } finally {
-      $('loadingBox').classList.add('hidden');
+      if (no !== requestNo) return;
     }
+
+    const results = await Promise.all(malls.map(async mall => {
+      try {
+        if (analyzed && mall.id === 'coupang') {
+          if (analyzed.coupangFailed) throw new Error('coupang');
+          return withMall(analyzed.items, mall);
+        }
+        return withMall((await getJson(mall.searchUrl(keyword))).items, mall);
+      } catch (_) {
+        failed.push(mall.name);
+        return [];
+      }
+    }));
+    if (no !== requestNo) return;
+
+    endLoading();
+    setListTitle(`'${title || q}' ${mallNames}`, '검색 결과');
+    rawItems = interleaveItems(results);
+    const notes = [];
+    if (title) notes.push(`🔗 링크에서 찾은 상품: ${title}`);
+    if (failed.length && rawItems.length) notes.push(`${failText(failed)}: 지금은 불러오지 못했어요.`);
+    showNotice(notes.join(' / '));
+    if (!rawItems.length && failed.length) showFailure(failText(failed));
+    else renderResults();
   }
 
   function getProcessedItems() {
@@ -725,8 +837,8 @@
     const malls = getSelectedMalls();
     const mallNames = malls.map(m => m.name).join('·');
     const items = getProcessedItems();
-    const sortLabel = sortMode === 'recommend' ? '추천·인기순' : '가격 낮은순';
-    setListCount(mallNames, `실시간 ${items.length}건 · ${sortLabel}`);
+    const sortLabel = sortMode === 'recommend' ? '추천순' : '가격 낮은순';
+    setListCount(mallNames, `특가 ${items.length}건 · ${sortLabel}`);
 
     const bestSec = $('bestDealSection');
     const listEl = $('resultList');
@@ -738,35 +850,35 @@
     }
 
     const best = items[0];
-    const topLabel = sortMode === 'recommend' ? '🔥 추천·인기 1위' : '🏆 최저가 1위';
+    const topLabel = sortMode === 'recommend' ? '🔥 추천 특가' : '🏆 최저가 1위';
 
     bestSec.classList.remove('hidden');
     bestSec.innerHTML = `
-      <a href="${best.url}" target="_blank" rel="noopener noreferrer"
+      <a href="${safeUrl(best.url)}" target="_blank" rel="noopener noreferrer"
         class="block bg-gradient-to-r from-slate-950 via-rose-950 to-slate-950 text-white rounded-2xl p-3.5 shadow-lg border-2 border-amber-400 active:scale-[0.99] transition">
         <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
           <div class="flex items-center gap-1.5">
             <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-black">${topLabel}</span>
-            <span class="px-2 py-0.5 rounded-md ${best.mallBadgeCls || 'bg-rose-600 text-white'} text-[11px] font-black">${best.mallName}</span>
+            <span class="px-2 py-0.5 rounded-md ${best.mallBadgeCls || 'bg-rose-600 text-white'} text-[11px] font-black">${esc(best.mallName)}</span>
             ${best.isGoldbox ? '<span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[11px] font-black">⚡ 골드박스</span>' : ''}
-            <span class="px-2 py-0.5 rounded-md bg-white/15 text-white text-[11px] font-bold">${best.badge}</span>
+            <span class="px-2 py-0.5 rounded-md bg-white/15 text-white text-[11px] font-bold">${esc(best.badge)}</span>
           </div>
-          ${best.discountRate > 0 ? `<span class="px-2 py-0.5 rounded-md bg-rose-500 text-white text-xs font-black">${best.discountRate}% OFF</span>` : ''}
+          ${best.discountRate > 0 ? `<span class="px-2 py-0.5 rounded-md bg-rose-500 text-white text-xs font-black">${Number(best.discountRate)}% OFF</span>` : ''}
         </div>
         <div class="flex items-center gap-3">
-          <img src="${best.image}" alt="" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover bg-white shrink-0" />
+          <img src="${safeUrl(best.image)}" alt="" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover bg-white shrink-0" />
           <div class="min-w-0 flex-1">
-            <div class="text-sm font-bold text-slate-100 line-clamp-2 leading-snug">${best.title}</div>
+            <div class="text-sm font-bold text-slate-100 line-clamp-2 leading-snug">${esc(best.title)}</div>
             <div class="mt-1.5 flex items-end justify-between gap-2">
               <div>
-                ${best.originalPrice > 0 ? `<div class="text-xs text-slate-400 line-through">${best.originalPrice.toLocaleString()}원</div>` : ''}
+                ${best.originalPrice > 0 ? `<div class="text-xs text-slate-400 line-through">${won(best.originalPrice)}원</div>` : ''}
                 <div class="flex items-baseline gap-1.5">
-                  ${best.discountRate > 0 ? `<span class="text-lg font-black text-rose-400">${best.discountRate}%</span>` : ''}
-                  <span class="text-xl sm:text-2xl font-black text-amber-300">${best.price.toLocaleString()}원</span>
+                  ${best.discountRate > 0 ? `<span class="text-lg font-black text-rose-400">${Number(best.discountRate)}%</span>` : ''}
+                  <span class="text-xl sm:text-2xl font-black text-amber-300">${won(best.price)}원</span>
                 </div>
-                <div class="text-[10px] text-emerald-300 font-bold mt-0.5">${best.subText || '쿠폰·와우 추가할인 확인'}</div>
+                <div class="text-[10px] text-emerald-300 font-bold mt-0.5">${esc(best.subText || '쿠폰·와우 추가할인 확인')}</div>
               </div>
-              <span class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shrink-0 shadow">${best.mallName}특가 확인 →</span>
+              <span class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-black shrink-0 shadow">${esc(best.mallName)}특가 확인 →</span>
             </div>
           </div>
         </div>
@@ -776,29 +888,29 @@
     listEl.innerHTML = items.map((item, idx) => {
       const isBest = idx === 0;
       return `
-        <a href="${item.url}" target="_blank" rel="noopener noreferrer"
+        <a href="${safeUrl(item.url)}" target="_blank" rel="noopener noreferrer"
           class="bg-white rounded-2xl p-3 shadow-sm border ${isBest ? 'border-amber-400 ring-1 ring-amber-300' : 'border-slate-200/80'} hover:border-slate-400 transition flex items-center gap-3">
-          <img src="${item.image}" alt="" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover bg-slate-100 shrink-0 border border-slate-100" />
+          <img src="${safeUrl(item.image)}" alt="" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover bg-slate-100 shrink-0 border border-slate-100" />
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1.5 mb-1 flex-wrap">
               <span class="w-5 h-5 rounded-md ${isBest ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'} text-[11px] font-black flex items-center justify-center shrink-0">
                 ${idx + 1}
               </span>
-              <span class="px-1.5 py-0.5 rounded ${item.mallBadgeCls || 'bg-slate-800 text-white'} text-[10px] font-black">${item.mallName}</span>
+              <span class="px-1.5 py-0.5 rounded ${item.mallBadgeCls || 'bg-slate-800 text-white'} text-[10px] font-black">${esc(item.mallName)}</span>
               ${item.isGoldbox ? '<span class="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-black">⚡ 골드박스</span>' : ''}
-              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-extrabold">${item.badge}</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-extrabold">${esc(item.badge)}</span>
             </div>
-            <div class="text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug">${item.title}</div>
+            <div class="text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug">${esc(item.title)}</div>
             <div class="mt-1.5 flex items-end justify-between gap-2">
               <div>
-                ${item.originalPrice > 0 ? `<span class="text-[11px] text-slate-400 line-through mr-1">${item.originalPrice.toLocaleString()}원</span>` : ''}
+                ${item.originalPrice > 0 ? `<span class="text-[11px] text-slate-400 line-through mr-1">${won(item.originalPrice)}원</span>` : ''}
                 <div class="inline-flex items-baseline gap-1">
-                  ${item.discountRate > 0 ? `<span class="text-sm sm:text-base font-black text-rose-600">${item.discountRate}%</span>` : ''}
-                  <span class="text-base sm:text-lg font-black text-slate-900">${item.price.toLocaleString()}원</span>
+                  ${item.discountRate > 0 ? `<span class="text-sm sm:text-base font-black text-rose-600">${Number(item.discountRate)}%</span>` : ''}
+                  <span class="text-base sm:text-lg font-black text-slate-900">${won(item.price)}원</span>
                 </div>
-                <div class="text-[10px] text-emerald-700 font-bold">${item.subText || '쿠폰·와우 추가할인 확인'}</div>
+                <div class="text-[10px] text-emerald-700 font-bold">${esc(item.subText || '쿠폰·와우 추가할인 확인')}</div>
               </div>
-              <span class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-black shrink-0">${item.mallName}특가 확인 →</span>
+              <span class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-black shrink-0">${esc(item.mallName)}특가 확인 →</span>
             </div>
           </div>
         </a>
